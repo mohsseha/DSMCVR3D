@@ -388,3 +388,40 @@ A neighbour search takes 2.0 to 2.2 times as long through scattered numbers (60,
 
 The five main vector loops (moments, toLocal, toGlobal, scanMean, ballMean) replaced by plain loops, VR, double, median of two runs, vector / plain
 loops: Kn 10 9.7 / 10.8, Kn 1 10.0 / 19.7, Kn 0.1 85 / 178, transient 33 / 66. Part of the gain is that the vector form has no unpredictable branch.
+
+## 30. Random settings against the original code: one bug, two harmless differences, one property of the method (Dec 22, afternoon)
+
+`tools/random_settings.py`: the original code runs at a random setting, its random numbers go into OldRules, and OldRules is compared with
+the fast code, every particle after every step. First run, 200 settings (seed 2000, build 2d8500f), 40.7 million collisions: 187 the same, 5 diverged,
+8 failed. Every failure was traced:
+
+- **Bug, fixed before that run** (found at settings 2002 and 2012 in a first attempt). When a pair raises MX, the number of candidates is
+  computed again, with the carry-over that the first computation left, and with fewer than about ten candidates it can come out one
+  smaller. The old code finishes the pair and then compares with the new number. The grid engine dropped the pair if it was the last one; the scan, ordered
+  and plain engines went on to one candidate too many. The four reference cases: byte-identical with and without the fix (8 replicas of 60,000 steps
+  at Kn 1, shorter in the others), so entries 20 and 26 stand. Regression tests "few candidates" added; the old engines fail them.
+- **Weights that run away** (settings 2091, 2187, 2198). A cell's density estimate can become negative. The old code goes on, the new one produced NaN
+  and stopped a step later; it now stops at once and says why.
+- **Negative temperature** (2147). The old code then prints the plain DSMC temperature. The new one prints the negative number. Output only.
+- **Particles that hit both walls in one step** (2153, time step a third of a flight across the channel). Not the same factor for the weights, see README.
+  Settings now stay below a fifth.
+- The rest was the comparison itself: one weight of 1e-4 with an absolute error of 2e-13 (2082), and the next point.
+
+**Equilibrium is unstable at low Knudsen number.** In settings 2038, 2067 and 2147 the walls neither moved nor differed in temperature, so all weights should stay 1. The
+rounding errors grew exponentially instead. (The replay therefore now takes over the original's state after every step.) Noise of the velocity in a cell over the most
+probable speed, without any signal, T mean collision times after a start with weights exactly 1; 4 replicas, one snapshot each, so only the order of magnitude counts:
+
+| | T = 5 | 40 | 100 | 200 | 400 |
+|---|---|---|---|---|---|
+| Kn 0.1, 3,000 per cell, 10 neighbours (reference case) | 1e-17 | 3e-13 | 6e-8 | 2e-3 | 7e-6 |
+| Kn 0.1, 300, 10 | 5e-17 | 5e-14 | 4e-10 | 1e-3 | 2e-4 |
+| the same, ORIGINAL code | 3e-16 | 1e-13 | 1e-9 | 3e-3 | 1e-4 |
+| Kn 0.1, 300, 30, ORIGINAL code | 2e-16 | 6e-16 | 8e-16 | 7e-16 | 8e-16 |
+| Kn 0.1, 3,000, 30 | 4e-18 | 5e-15 | 3e-14 | 2e-13 | 2e-12 |
+| Kn 0.1, 3,000, 5 | 3e-17 | 1e-11 | 2e-3 | stopped | stopped |
+| Kn 1, 100, 10 (reference case) | 1e-17 | 3e-17 | 3e-17 | 3e-17 | 2e-17 |
+| Kn 10, 3,000, 10 (reference case) | 0 | 0 | 0 | 0 | 0 |
+
+So at Kn 0.1 with 10 neighbours a long steady run has a noise floor that does not depend on the signal; the averaging over more neighbours removes it, or slows it
+down very much. At Kn 1 and 10 it is not there. The transient reference case ends after 16 collision times, before it matters (1e-14 at T = 15). How the growth
+rate depends on Knudsen number, neighbours, particles and time step has not been measured.
