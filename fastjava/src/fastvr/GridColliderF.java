@@ -65,7 +65,7 @@ final class GridColliderF extends Collider {
 			if (pending) {                              // a pair that may raise MX: decide now, all weights are up to date
 				int a=(int)(((forced>>>32)*n)>>>32),b=(int)(((forced&0xffffffffL)*n)>>>32),pa=lo+a,pb=lo+b;
 				double seen=Math.max(1,Math.max(s.om[a],s.om[b]))*PassesF.relativeSpeed(s.cx,s.cy,s.cz,pa,pb);
-				raiseBound(k,Math.max(seen,mx));          // the bound must grow even if rounding makes seen = MX, or the pair would come back for ever
+				raiseBound(k,Math.max(seen,mx),c);          // the bound must grow even if rounding makes seen = MX, or the pair would come back for ever
 			}
 			int c1=velocities(lo,n,c);
 			Prof.lap(2);

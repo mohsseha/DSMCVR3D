@@ -6,6 +6,7 @@ package fastvr;
  * Candidates: n^2 F MX + carry-over, truncated; a candidate is two independent draws among the n particles.
  * MX is a bound on max(1, w_A, w_B) v. A pair above it raises it to 1.1 times its own value, the number of candidates
  * is computed again (adding the carry-over that the first computation left), and the pair is tested against the new MX.
+ * The new number can be one smaller if there are fewer than about ten candidates. The pair itself is finished all the same.
  * A pair collides with probability p = v/MX. Then both weights become the product of the mean weights in the balls of
  * radius eps around the two old velocities. Otherwise w_A is multiplied by (1-w_B p)/(1-p) and w_B by (1-w_A p)/(1-p).
  * Weights are those relative to the local Maxwellian.
@@ -40,8 +41,10 @@ abstract class Collider {
 		double exact=cf*mx+r.carry[k];
 		cand=(int)exact;r.carry[k]=exact-cand;
 	}
-	final void raiseBound(int k,double seen) {
+	/** candidate c has max(1, w_A, w_B) v = seen > MX */
+	final void raiseBound(int k,double seen,int c) {
 		mx=1.1*seen;countCandidates(k);
+		if (cand<=c) cand=c+1;                          // the old code tests its number of candidates only before the next pair
 		if (cand==Integer.MAX_VALUE) throw Replica.diverged("cell "+k+", MX = "+mx);
 	}
 	final void end(int k) {r.mx[k]=mx;r.candidates+=cand;}

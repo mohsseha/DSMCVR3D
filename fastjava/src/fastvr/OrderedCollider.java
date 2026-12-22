@@ -112,7 +112,8 @@ final class OrderedCollider extends Collider {
 		int events=0;
 		for (int c=0;c<cand;) {
 			drawDirections(events);
-			final int c0=c,at=s.rng.candidates(c,Math.min(CHUNK,cand-c)),c1=Math.min(c+CHUNK,cand);
+			final int c0=c,at=s.rng.candidates(c,Math.min(CHUNK,cand-c));
+			int c1=Math.min(c+CHUNK,cand);
 			// runs of rejections in a kernel; what follows is for the pairs that collide or raise MX
 			for (;(c=c0+Passes.orderedRejections(r,at,c-c0,c1-c0,lo,n,mx,cx,cy,cz,w,a0,s.al,s.bx,s.by,s.bz,s.ga,change))<c1;c++) {
 				final long q=r[at+2*(c-c0)];
@@ -120,7 +121,7 @@ final class OrderedCollider extends Collider {
 				final double dx=cx[pa]-cx[pb],dy=cy[pa]-cy[pb],dz=cz[pa]-cz[pb],v=Math.sqrt(dx*dx+dy*dy+dz*dz);
 				final double ga=a0*s.ratio(cx[pa],cy[pa],cz[pa]),gb=a0*s.ratio(cx[pb],cy[pb],cz[pb]),wa=ga*w[pa],wb=gb*w[pb];
 				final double seen=Math.max(1,Math.max(wa,wb))*v;
-				if (seen>mx) {raiseBound(k,seen);imx=1/mx;}
+				if (seen>mx) {raiseBound(k,seen,c);imx=1/mx;if (cand<c1) c1=cand;}
 				final double p=v*imx;
 				if ((r[at+2*(c-c0)+1]>>>11)*0x1p-53<p) {
 					final double both=mean(k,pa)*mean(k,pb)*a0*a0;

@@ -19,12 +19,13 @@ final class PlainSimF extends Replica {
 			int events=0;
 			for (int c=0;c<cand;) {
 				if (drawDirections(events)) PassesP.records(ex,ey,ez,0,ex.length-2,E);
-				final int m=Math.min(CHUNK,cand-c),at=s.rng.candidates(c,m);
+				int m=Math.min(CHUNK,cand-c);
+				final int at=s.rng.candidates(c,m);
 				for (int i=0;i<m;) {
 					final long done=PassesP.collisions(r,at,i,m,lo,n,mx,s.R,E,dir);
 					events+=(int)done;dir+=(int)done;
 					i=(int)(done>>>32);
-					if (i<m) raiseBound(k,Math.max(mx,s.relativeSpeed(r[at+2*i],lo,n)));      // candidate i has v >= MX; it is then tested against the new MX
+					if (i<m) {raiseBound(k,Math.max(mx,s.relativeSpeed(r[at+2*i],lo,n)),c+i);m=Math.min(m,cand-c);}      // candidate i has v >= MX; it is then tested against the new MX
 				}
 				c+=m;
 			}

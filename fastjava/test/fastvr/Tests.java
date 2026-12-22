@@ -180,6 +180,7 @@ public final class Tests {
 						double dist=Math.abs(d.cx(at)-p[1]/v0)+Math.abs(d.cy(at)-p[2]/v0)+Math.abs(d.cz(at)-p[3]/v0);
 						if (dist<least) {least=dist;best=e;}
 					}
+					if (best<0) throw new AssertionError(name+": after step "+t+" the particles of cell "+k+" are not those of the old rules");
 					used[best]=true;inSlot[slots[i]]=l.get(best);
 				}
 				next.set(k,new ArrayList<>(Arrays.asList(inSlot)));
@@ -369,7 +370,14 @@ public final class Tests {
 					steps(engine+", 1600 per cell, 40 neighbours",make(1,24,1600,1/24.,0.085,0,40),true,3,0,0.05);
 				}
 				System.clearProperty("fastvr.engine");
+				// Few candidates per cell and step: when MX grows, their number can fall, also below the pair that raised it (LOG.md 30)
+				for (String engine:new String[]{"ordered","grid","scan"}) {
+					System.setProperty("fastvr.engine",engine);
+					for (int n:new int[]{100,160,250}) steps(engine+", few candidates, "+n+" per cell",make(4,30,n,0.01,0.1,20),true,60,2.2,0.1);
+				}
+				System.clearProperty("fastvr.engine");
 			}
+			for (int n:new int[]{100,160,250}) steps("plain, few candidates, "+n+" per cell",make(4,30,n,0.01,0.1,20),false,single?20:60,2.2,0);
 			steps("ordered, Kn 10",make(10,10,3000,0.01,0.15,0),true,6,0,0.05);
 			steps("ordered, Kn 10, walls at different temperatures, MX growing",make(10,10,1000,0.02,0.15,10),true,6,single?5:3,single?0.02:0.2);
 			reproducible("plain",make(1,24,100,1/24.,0.085,10),false,200);

@@ -7,11 +7,12 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /** Runs independent replicas of one case and writes their mean with error bars; interface of tools/validation/run_suite.py. */
 public final class RunCase {
-	static final String USAGE="run-case [--mode vr|dsmc] [--precision double|single] <case.json> <out-file> --seed S --replicas R --samples N [--workers W]";
+	static final String USAGE="run-case [--mode vr|dsmc] [--precision double|single] <case.json> <out-file> --seed S --replicas R --samples N [--workers W] [--each FILE]";
 
 	public static void main(String[] args) throws Exception {
 		String mode="vr",precision="double";
 		long seed=1;int replicas=8,samples=0,workers=Runtime.getRuntime().availableProcessors();
+		String each=null;                                 // also write every replica by itself
 		List<String> files=new ArrayList<>();
 		for (int i=0;i<args.length;i++) {
 			switch (args[i]) {
@@ -20,6 +21,7 @@ public final class RunCase {
 				case "--seed": seed=Long.parseLong(args[++i]);break;
 				case "--replicas": replicas=Integer.parseInt(args[++i]);break;
 				case "--samples": samples=Integer.parseInt(args[++i]);break;
+				case "--each": each=args[++i];break;
 				case "--workers": workers=Integer.parseInt(args[++i]);break;
 				default:
 					if (args[i].startsWith("--")) fail("unknown option "+args[i]);
@@ -32,6 +34,7 @@ public final class RunCase {
 		long t0=System.nanoTime();
 		double[][][] all=run(c,mode.equals("vr"),precision.equals("single"),seed,replicas,samples,workers);
 		write(Path.of(files.get(1)),c,all,(long)replicas*samples);
+		if (each!=null) writeEach(Path.of(each),all);
 		double steps=(double)replicas*(c.steady?c.samplingStart+1+samples:(double)samples*c.totalSteps);
 		double wall=(System.nanoTime()-t0)*1e-9;
 		System.out.printf("%s %s %s: %d replicas, %d threads, %.1f s, %.3g particle steps/s%n",c.name,mode,precision,replicas,workers,wall,steps*c.cells*c.perCell/wall);
@@ -78,6 +81,17 @@ public final class RunCase {
 		double[][] out=new double[rows*c.cells][];
 		for (int i=0;i<out.length;i++) out[i]=Output.fields(c,s.vr,sums,i*Replica.M,samples);
 		return out;
+	}
+
+	/** one line per replica and row: replica, row (snapshot x cells + cell), the quantities of Output.NAMES */
+	static void writeEach(Path file,double[][][] all) throws IOException {
+		StringBuilder b=new StringBuilder("replica,row,"+String.join(",",Output.NAMES)+"\n");
+		for (int r=0;r<all.length;r++) for (int row=0;row<all[r].length;row++) {
+			b.append(r).append(',').append(row);
+			for (int q=0;q<Output.NAMES.length;q++) b.append(',').append(all[r][row][q]);
+			b.append('\n');
+		}
+		Files.writeString(file,b);
 	}
 
 	/** mean over replicas and its standard error */

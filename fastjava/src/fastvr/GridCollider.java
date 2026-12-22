@@ -78,7 +78,7 @@ final class GridCollider extends Collider {
 				int a=(int)(((forced>>>32)*n)>>>32),b=(int)(((forced&0xffffffffL)*n)>>>32),pa=lo+a,pb=lo+b;
 				double dx=s.cx[pa]-s.cx[pb],dy=s.cy[pa]-s.cy[pb],dz=s.cz[pa]-s.cz[pb];
 				double seen=Math.max(1,Math.max(s.om[a],s.om[b]))*Math.sqrt(dx*dx+dy*dy+dz*dz);
-				raiseBound(k,Math.max(seen,mx));          // the bound must grow even if rounding makes seen = MX, or the pair would come back for ever
+				raiseBound(k,Math.max(seen,mx),c);          // the bound must grow even if rounding makes seen = MX, or the pair would come back for ever
 			}
 			int c1=velocities(lo,n,c);
 			Prof.lap(2);
