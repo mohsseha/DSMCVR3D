@@ -100,6 +100,32 @@ def statistics(X, L, M):
     return {"worst row": np.abs(rows).max(1), "all rows": np.sqrt((rows**2).mean(1)), "smooth": np.sqrt((modes**2).mean(1)), "noise": np.abs(noise).max(1)}, noise
 
 
+def compare(old, new, cells, splits, seed=12345):
+    """old, new: departures from equilibrium (replicas, rows, 5). Returns the p-values, the statistics, the noise ratios.
+    Everything that is not a label (scales, rows left out) comes from all replicas together, or shuffling would not be fair."""
+    both = np.concatenate([old, new])
+    sd = both.std(0, ddof=1)
+    use = sd >= ss.QUIET * np.median(sd, 0)
+    both = both / np.where(sd > 0, sd, 1)
+    modes = ss.mode_matrix(cells, old.shape[1] // cells)
+    cols, group, quantity = [], [], []
+    for q in range(5):
+        x = both[:, use[:, q], q]
+        y = both[:, :, q] @ (modes * use[:, q, None])
+        if q == 0: y = np.delete(y, np.arange(0, y.shape[1], 4), 1)           # uniform density = total mass, tested exactly in test()
+        cols += [x, y]; group += [0] * x.shape[1] + [1] * y.shape[1]; quantity += [q] * (x.shape[1] + y.shape[1])
+    X, M = np.concatenate(cols, 1), (np.array(group), np.array(quantity))
+    X = X - X.mean(0)
+    rng, real = np.random.default_rng(seed), np.r_[np.zeros(len(old)), np.ones(len(new))][None]
+    s0, noise = statistics(X, real, M)
+    count, done = {k: 0 for k in s0}, 0
+    while done < splits:
+        s, _ = statistics(X, np.stack([rng.permutation(real[0]) for _ in range(100)]), M)
+        for k in s: count[k] += int((s[k] >= s0[k] - 1e-12).sum())
+        done += 100
+    return {k: (count[k] + 1) / (done + 1) for k in s0}, s0, noise[0], sd, int((M[0] == 0).sum())
+
+
 def test(names, code, seed, factor, workers, splits):
     different = 0
     out = RUNS / "test"; out.mkdir(parents=True, exist_ok=True)
@@ -122,33 +148,13 @@ def test(names, code, seed, factor, workers, splits):
         p = f["parameters"]
         eq = np.array([p["reference_number_density_per_m3"], 0, 0, p["reference_temperature_K"], 0])
         old, new = old - eq, new - eq
-        sd = old.std(0, ddof=1)
-        use = sd >= ss.QUIET * np.median(sd, 0)
-        both = np.concatenate([old, new]) / np.where(sd > 0, sd, 1)
         snaps = old.shape[1] // p["cells"]
-        modes = ss.mode_matrix(p["cells"], snaps)
-        cols, group, quantity = [], [], []
-        for q in range(5):
-            x = both[:, use[:, q], q]
-            y = both[:, :, q] @ (modes * use[:, q, None])
-            if q == 0: y = np.delete(y, np.arange(0, y.shape[1], 4), 1)       # uniform density = total mass, tested exactly below
-            cols += [x, y]; group += [0] * x.shape[1] + [1] * y.shape[1]; quantity += [q] * (x.shape[1] + y.shape[1])
-        X, M = np.concatenate(cols, 1), (np.array(group), np.array(quantity))
-        X = X - X.mean(0)
-        rng, real = np.random.default_rng(12345), np.r_[np.zeros(len(old)), np.ones(n)][None]
-        s0, noise = statistics(X, real, M)
-        count, done = {k: 0 for k in s0}, 0
-        while done < splits:
-            L = np.stack([rng.permutation(real[0]) for _ in range(100)])
-            s, _ = statistics(X, L, M)
-            for k in s: count[k] += int((s[k] >= s0[k] - 1e-12).sum())
-            done += 100
-        pv = {k: (count[k] + 1) / (done + 1) for k in s0}
+        pv, s0, noise, sd, rows = compare(old, new, p["cells"], splits)
         mass = float(np.abs(new[:, :, 0].reshape(n, snaps, -1).mean(2) / eq[0]).max())
         bad = 4 * min(pv.values()) < ALPHA or mass > ss.MASS_TOL
         different += bad
         print(f"{name}: {f['description']}. {'DIFFERENT' if bad else 'no difference'}\n    {len(old)} original and {n} new replicas x {f['samples']} samples; new code {time.time() - t0:.0f} s; mass error {mass:.0e}")
-        print("    p-values: " + ", ".join(f"{k} {v:.3f}" for k, v in pv.items()) + f"   (worst row {s0['worst row'][0]:.1f} error bars of {int((M[0] == 0).sum())} rows)")
+        print("    p-values: " + ", ".join(f"{k} {v:.3f}" for k, v in pv.items()) + f"   (worst row {s0['worst row'][0]:.1f} error bars of {rows} rows)")
         F, N = old.mean(0), new.mean(0)
         amp = []
         for q in range(5):
@@ -159,7 +165,7 @@ def test(names, code, seed, factor, workers, splits):
             signal = math.sqrt((F[:, q]**2).mean() / (sd[:, q]**2).mean() * len(old))
             if signal > 10:
                 amp.append(f"{QUANT[q]} {100 * (b.mean() - a.mean()):+.2f} +- {100 * e:.2f}%")
-        print("    amplitude: " + ", ".join(amp) + "\n    noise per replica, new/original: " + ", ".join(f"{math.exp(noise[0, q]):.2f}" for q in range(5)), flush=True)
+        print("    amplitude: " + ", ".join(amp) + "\n    noise per replica, new/original: " + ", ".join(f"{math.exp(noise[q]):.2f}" for q in range(5)), flush=True)
         summary.append({"flow": name, "different": bool(bad), "p_values": pv, "amplitude": amp, "mass_error": mass, "original_replicas": len(old), "new_replicas": n})
     (out / "summary.json").write_text(json.dumps(summary, indent=1) + "\n")
     print(f"\n{len(names)} flows, {different} different")
