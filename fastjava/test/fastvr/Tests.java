@@ -67,6 +67,8 @@ public final class Tests {
 	static boolean single;
 	/** true: after every step the old rules take over the state of the fast code, so that rounding does not add up and runs can be long */
 	static boolean follow;
+	/** state of a long run, for the message if it is stopped */
+	static int done;static double soFarC,soFarW;
 	/** access to the particle arrays of either version */
 	interface Data {double y(int i);double cx(int i);double cy(int i);double cz(int i);double w(int i);void w(int i,double v);}
 	static Data data(Replica r) {
@@ -129,7 +131,8 @@ public final class Tests {
 			for (int k=0;k<s.K;k++) {
 				double[] f=Output.fields(c,vr,sums,k*Replica.M,1);
 				eOut=Math.max(eOut,rel(f[0],want[k][0],o.n0Ref));eOut=Math.max(eOut,rel(f[1],want[k][1],v0));eOut=Math.max(eOut,rel(f[2],want[k][2],v0));
-				eOut=Math.max(eOut,rel(f[3],want[k][4],300));eOut=Math.max(eOut,rel(f[4],want[k][5],0.5*o.mass*o.n0Ref*v0*v0*v0));
+				if (!(vr&&f[3]<0)) eOut=Math.max(eOut,rel(f[3],want[k][4],300));      // the old code then shows the plain temperature instead (README.md)
+				eOut=Math.max(eOut,rel(f[4],want[k][5],0.5*o.mass*o.n0Ref*v0*v0*v0));
 				double before=OldRules.sumW(order.get(k));
 				r.at(t,k);o.collideCell(k,order.get(k),draws(r));
 				eSum=Math.max(eSum,rel(OldRules.sumW(order.get(k)),before,before));
@@ -191,9 +194,11 @@ public final class Tests {
 				double[] p=order.get(k).get(i);int j=s.start(k)+i;
 				eY=Math.max(eY,rel(d.y(j)-Replica.SHIFT,p[0]/L,1));
 				eC=Math.max(eC,Math.max(rel(d.cx(j),p[1]/v0,1),Math.max(rel(d.cy(j),p[2]/v0,1),rel(d.cz(j),p[3]/v0,1))));
-				if (vr) eW=Math.max(eW,rel(d.w(j),p[4],Math.abs(p[4])));
+				// relative, but a weight that a rejection has brought close to 0 only has the absolute accuracy of the terms it comes from
+				if (vr) eW=Math.max(eW,rel(d.w(j),p[4],Math.max(0.01,Math.abs(p[4]))));
 				if (follow) {p[0]=(d.y(j)-Replica.SHIFT)*L;p[1]=d.cx(j)*v0;p[2]=d.cy(j)*v0;p[3]=d.cz(j)*v0;p[4]=d.w(j);}
 			}
+			done=t+1;soFarC=eC;soFarW=eW;
 			if (follow) {
 				for (int k=0;k<s.K;k++) {o.MX[k]=s.mx[k]*v0;o.carryOver[k]=s.carry[k];}
 				o.SigmaWLastStep=s.sumW;
@@ -325,7 +330,11 @@ public final class Tests {
 			CaseFile c=new CaseFile(Path.of(a[1]));
 			follow=true;
 			String engine=a.length>3?a[3]:Replica.engine(c);
-			steps(engine+", "+c.name+", "+c.perCell+" per cell, "+c.neighbours+" neighbours",c,!engine.equals("plain"),Integer.parseInt(a[2]),0,0);
+			try {steps(engine+", "+c.name+", "+c.perCell+" per cell, "+c.neighbours+" neighbours",c,!engine.equals("plain"),Integer.parseInt(a[2]),0,0);}
+			catch (IllegalStateException e) {              // Replica.diverged; exit code 5 if everything agreed until then
+				System.out.printf("     stopped after %d steps: %s. Worst difference until then: velocity %.0e, weight %.0e%n",done,e.getMessage(),soFarC,soFarW);
+				System.exit(soFarC<=1e-11&&soFarW<=1e-9?5:1);
+			}
 			System.exit(failed==0?0:1);
 		}
 		Rng g=new Rng(1);

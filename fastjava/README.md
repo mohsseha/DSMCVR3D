@@ -82,7 +82,10 @@ Different seeds give different states, scattered over a period of 2^256; the cha
 
 **Reproduced on purpose** (PROFILE.md section 8): MX and the carried-over candidate fraction survive from ensemble to ensemble; the
 fraction is counted twice in a step in which MX grows; pairs may be a particle with itself; walls replace weights and then share
-one factor per wall and step; samples are taken before the collisions of a step. **Not copied:** the integer division in the
+one factor per wall and step; samples are taken before the collisions of a step. **Not copied:** what the old code does when a time step is so long that a particle hits both walls in it (it is then in the lists of both walls
+and total weight is not exactly kept; the new code treats the second hit after the first); going on with a negative density in a cell when
+weights have diverged (the new code stops); showing the plain DSMC temperature where the variance-reduced one comes out negative (the new
+code shows the negative one); the integer division in the
 velocity, the missing factors in the heat flux (both change only the output).
 
 ## Files

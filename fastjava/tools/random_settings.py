@@ -11,8 +11,10 @@ Two links are checked for each, every particle after every step:
   rules = fast       OldRules against the fast code, for the engine it would choose and one other
 So original = fast up to rounding, for equal random numbers. (It cannot see a bad random generator: test.sh and
 run_suite.py do that.) T sets the length: about T seconds of the original code per setting, at least 5 steps.
-A setting in which the weights of the ORIGINAL code diverge ("w is NaN", a property of the method with few particles)
-counts as "diverged", not as a pass. Table: runs/fastjava/random/<S>.csv. Exit code 0: nothing failed."""
+With few particles and few neighbours the weights can grow without limit, a property of the method. The original then stops with
+"w is NaN" or goes on with a negative density; the fast code stops. That counts as "diverged", if all agreed until then.
+Time steps are kept below 1/5 of a flight across the channel: in longer ones a particle can hit both walls in one step, and
+then the two codes share out the weights at the walls differently (fastjava/README.md). Table: runs/fastjava/random/<S>.csv. Exit code 0: nothing failed."""
 import argparse, csv, math, random, re, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -40,7 +42,7 @@ def setting(i):
         kn = math.nextafter(kn, 100)
     nb = r.randint(3, max(3, min(40, pk // 5)))
     # at most 0.5 mean collision times, and a flight of at most 1.5 cells in a step at the most probable speed
-    dt = float(f"{min(0.5, 1.5 * 1.12838 / (kn * cells)) * log(0.1, 1):.3g}")
+    dt = float(f"{min(0.5, 1.5 * 1.12838 / (kn * cells), 0.2 * 1.12838 / kn) * log(0.1, 1):.3g}")
     wall, dT = r.choice([0.0, round(r.uniform(0, 0.3), 3)]), r.choice([0.0, round(r.uniform(-30, 30), 1)])
     p = {"knudsen": kn, "cells": cells, "particles_per_cell": pk, "neighbours_per_kernel": nb, "time_step_over_mean_collision_time": dt,
          "wall_speed_over_most_probable_speed": wall, "wall_temperature_top_K": 300.0 + dT, "wall_temperature_bottom_K": 300.0 - dT,
@@ -83,6 +85,10 @@ def one(i):
             w = re.search(what + r"\s+worst (\S+)", q.stdout)
             if w:
                 row[key] = max(row.get(key, "0"), w.group(1), key=float)
+        if q.returncode == 5:
+            row["result"] = "diverged, fast code (" + str(engine or "its choice") + ")"
+            (out / f"{c['name']}.log").write_text(q.stdout + q.stderr)
+            break
         if q.returncode:
             row["result"] = "FAILED: rules and fast code (" + (used.group(1) if used else str(engine)) + ")"
             (out / f"{c['name']}.log").write_text(q.stdout + q.stderr)
@@ -102,7 +108,7 @@ with open(out / f"{a.seed}.csv", "w", newline="") as fh:
     w = csv.DictWriter(fh, keys); w.writeheader(); w.writerows(rows)
 n = lambda s: sum(r["result"].startswith(s) for r in rows)
 worst = lambda k: max((float(r[k]) for r in rows if k in r and r["result"] == "same"), default=0)
-print(f"\n{len(rows)} settings: {n('same')} the same, {n('diverged')} diverged in the original code, {n('FAILED')} FAILED; "
+print(f"\n{len(rows)} settings: {n('same')} the same, {n('diverged')} diverged, {n('FAILED')} FAILED; "
       f"{sum(int(r.get('collisions', 0)) for r in rows):,} collisions compared")
 print(f"largest differences, original and rules: velocity {worst('original_velocity'):.0e}, weight {worst('original_weight'):.0e}; "
       f"rules and fast code: velocity {worst('fast_velocity'):.0e}, weight {worst('fast_weight'):.0e}")

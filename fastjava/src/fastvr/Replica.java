@@ -87,7 +87,10 @@ abstract class Replica {
 
 	/** density, velocity and temperature from this step's sums m, and from them ln(f_local/f_global) = al + b.c + ga c^2 */
 	final void cellState(int lo,int n) {
-		final double nh=1+m[0]/N0,g=1/(N0*nh),ux=m[1]*g,uy=m[2]*g,uz=m[3]*g,u2=ux*ux+uy*uy+uz*uz;
+		final double nh=1+m[0]/N0;
+		// Some huge weights make the estimated density negative. The old code goes on with that; the results are then worthless.
+		if (!(nh>0)) throw diverged("a cell's density is estimated as "+nh+" of the reference");
+		final double g=1/(N0*nh),ux=m[1]*g,uy=m[2]*g,uz=m[3]*g,u2=ux*ux+uy*uy+uz*uz;
 		double t=-2/3.*u2+1/nh+2/3.*m[4]*g;
 		if (t<0) t=plainTemperature(lo,n);          // as Cell.T() does
 		al=Math.log(nh/(t*Math.sqrt(t)))-u2/t;

@@ -7,7 +7,9 @@ import static edu.mit.husain.DSMCVR3D.OldProbe.*;
 
 /**
  * Is OldRules, the transcription that the tests compare the fast engines with, really the old code? Runs the real one,
- * gives OldRules the random numbers it drew, in the same order, and compares all particles after every step.
+ * gives OldRules the random numbers it drew, in the same order, and compares all particles after every step. OldRules then
+ * takes over the state of the real one, so that every step is checked by itself: with few neighbours the method amplifies
+ * rounding errors of the weights exponentially (LOG.md 30).
  * Usage: ReplayOld case.json input.txt steps; see tools/replay_old_code.py
  */
 public class ReplayOld {
@@ -52,7 +54,9 @@ public class ReplayOld {
 				eY=Math.max(eY,Math.abs(q[0]-p.gas.y[i])/o.dy);
 				eC=Math.max(eC,Math.max(Math.abs(q[1]-p.gas.Cx[i]),Math.max(Math.abs(q[2]-p.gas.Cy[i]),Math.abs(q[3]-p.gas.Cz[i])))/o.mpvRef);
 				if (!o.regular) eW=Math.max(eW,Math.abs(q[4]/p.gas.w[i]-1));
+				q[0]=p.gas.y[i];q[1]=p.gas.Cx[i];q[2]=p.gas.Cy[i];q[3]=p.gas.Cz[i];q[4]=p.gas.w[i];
 			}
+			for (int k=0;k<o.cells;k++) {o.MX[k]=mx[k]=p.mx(k);o.carryOver[k]=p.carryOver(k);}
 			if (t==steps||t%Math.max(1,steps/4)==0) {
 				System.out.printf(Locale.ROOT,"  %d steps: %d random numbers, %d collisions, %d wall hits, MX grew %d times. Largest differences: velocity %.1e, position %.1e, weight %.1e, MX and carry-over %.1e%n",t,draws,collisions,hits,grew,eC,eY,eW,eM);
 				System.out.flush();
