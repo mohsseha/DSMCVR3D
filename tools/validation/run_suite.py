@@ -36,7 +36,9 @@ of one reference replica in % of signal and n reference replicas, R > (3s)^2 / (
   transient        600 x 10     10.0% heat flux   121 (1.2e3)   200 (2.0e3)              320 (3.2e3 ensembles)
 The transient needs more than a conclusive result: with 1500 ensembles a correct code breaks the fail rule by
 chance 30 times in 100, with 2000 8 in 100, with 3000 none in 400 draws. In the steady cases it stays below 1 in 100.
-"quick" has 1/30, 1/50, 1/32 and 1/40 of the samples of "full"; it is always INCONCLUSIVE for a correct code.
+"quick" has 1/30, 1/50, 1/32 and 1/20 of the samples of "full"; it is always INCONCLUSIVE for a correct code.
+Its transient replicas have 10 ensembles like the reference: the first ensembles are noisier, and with 5 the original
+code itself was rejected.
 Replicas have the length of the reference replicas in "full", so that start-up effects are the same.
 """
 import argparse, csv, hashlib, json, math, os, resource, shlex, signal, subprocess, sys, time, traceback
@@ -50,7 +52,7 @@ ROOT = ss.ROOT
 # case -> (replicas, samples per replica). Replicas are split over two calls.
 LEVELS = {
     "quick": {"tier1_kn10_couette_heating": (16, 4000), "tier2_kn1_couette": (16, 30000),
-              "tier2_kn0.1_couette_heating": (16, 2400), "tier3_kn0.1_transient_temperature_step": (16, 5)},
+              "tier2_kn0.1_couette_heating": (16, 2400), "tier3_kn0.1_transient_temperature_step": (16, 10)},
     "full": {"tier1_kn10_couette_heating": (32, 59999), "tier2_kn1_couette": (80, 299199),
              "tier2_kn0.1_couette_heating": (64, 19199), "tier3_kn0.1_transient_temperature_step": (320, 10)},
 }

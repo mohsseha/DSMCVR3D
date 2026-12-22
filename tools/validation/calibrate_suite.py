@@ -38,7 +38,7 @@ KNOWN = [  # label, case, folder, does it differ from the final code?
     ("final code, other grid setting", K01, "final_code_defpk6", False)]
 
 
-QUICK = {T1: 4000, K1: 30000, K01: 2400, T3: 5}     # samples per replica of "quick" in run_suite.py, 16 replicas
+QUICK = {T1: 4000, K1: 30000, K01: 2400, T3: 10}     # samples per replica of "quick" in run_suite.py, 16 replicas
 
 
 def load_replicas(folder, case, pick=None):

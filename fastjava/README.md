@@ -1,7 +1,7 @@
-# Fast CPU version of VRDSMC and plain DSMC
+# Version 21: fast VRDSMC and plain DSMC
 
-Same collision rules, walls, neighbour ball and weight correction as the final Java code (`DSMCVR3D`), new data layout and
-algorithms. Given the same random numbers it does the same collisions, step by step, to rounding (LOG.md 24). On an M1, quiet,
+Same collision rules, walls, neighbour ball and weight correction as version 20 (the original in `../edu/`), new data layout and
+algorithms. Given the same random numbers it does the same collisions, step by step, to rounding (LOG.md 24, 30). On an M1, quiet,
 double precision, in nanoseconds per particle and step:
 
 | | Kn 10 | Kn 1 | Kn 0.1 | transient |
@@ -19,21 +19,25 @@ Full comparison, conditions and open points: RESULTS.md.
 
     ./build.sh                 compile into build/ (needs only a JDK; written with OpenJDK 23)
     ./test.sh                  deterministic tests against the rules of the old code, about 20 s
-    ./run-case [--mode vr|dsmc] [--precision double|single] <case.json> <out.csv> --seed S --replicas R --samples N [--workers W]
+    ./run-case [--mode vr|dsmc] [--precision double|single] <case.json> <out.csv> --seed S --replicas R --samples N [--workers W] [--each FILE]
 
 - `--mode dsmc` is plain DSMC without weights. `--precision single` is an approximation, off by default, 0 to 40% faster. It passes the
   full level in all four cases, but one Kn 1 replica in about 150 was lost (LOG.md 27, 28).
 - Input and output are those of `specs/validation-spec.md` section 3. Steady: N sampled steps per replica after
   `steady_sampling_starts_at_step`. Transient: N ensembles per replica. Error bars come from the scatter of the replicas.
 - Replica i uses the random stream of seed S+i; the result does not depend on W (tested).
+- `--each FILE` also writes the result of every single replica.
 - It stops with an error, never silently, if a cell gets more particles than it has room for (time steps of several cell heights),
   if the weights diverge (seen with 1 and 2 neighbours per ball, and once in about 150 replicas at Kn 1 in single precision; the old
   code dies in the same way, with "w is NaN"), or above some 45,000 particles per cell. The message names the seed of the lost replica.
 
-Validation (from the repository root; on a frozen copy, so that later builds do not disturb it):
+Validation: `./validate.sh` in the repository root runs everything. The pieces (from the root; long runs on a frozen copy, so that
+later builds do not disturb them):
 
     fastjava/freeze.sh NAME
     python3 tools/validation/run_suite.py full --code "runs/fastjava/versions/NAME/run-case"
+    python3 fastjava/tools/random_settings.py --count 20                original, its rules and the fast code at random settings, every step
+    python3 tools/validation/new_flows.py test                          averages, for flows outside the four reference cases
     python3 fastjava/tools/check_plain.py <case> <result.csv>           plain mode, against the archived DSMC runs
     python3 fastjava/tools/check_variants.py <run-case> <tag> ...       other settings, against the old runs in runs/variants
     fastjava/tools/replay_old_code.py                                   the real old code against the test transcription, draw by draw
