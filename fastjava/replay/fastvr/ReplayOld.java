@@ -1,0 +1,64 @@
+package fastvr;
+
+import edu.mit.husain.DSMCVR3D.OldProbe;
+import java.nio.file.Path;
+import java.util.*;
+import static edu.mit.husain.DSMCVR3D.OldProbe.*;
+
+/**
+ * Is OldRules, the transcription that the tests compare the fast engines with, really the old code? Runs the real one,
+ * gives OldRules the random numbers it drew, in the same order, and compares all particles after every step.
+ * Usage: ReplayOld case.json input.txt steps; see tools/replay_old_code.py
+ */
+public class ReplayOld {
+	public static void main(String[] a) throws Exception {
+		CaseFile c=new CaseFile(Path.of(a[0]));int steps=Integer.parseInt(a[2]);
+		OldProbe p=new OldProbe(a[1]);Recorder r=p.draws;
+		OldRules o=new OldRules(c,p.par.regularDSMC);
+		final int N=p.gas.x.length;
+		if (N!=c.cells*c.perCell) throw new AssertionError("number of particles");
+		for (int i=0;i<N;i++) o.pk.add(new double[]{p.gas.y[i],p.gas.Cx[i],p.gas.Cy[i],p.gas.Cz[i],p.gas.w[i]});
+		int[] at={0};
+		OldRules.Draws d=new OldRules.Draws() {
+			double next(int kind,int bound) {
+				if (at[0]>=r.n||r.kind[at[0]]!=kind||r.bound[at[0]]!=bound) throw new AssertionError("random number "+at[0]+" of "+r.n+" is of another kind in the old code");
+				return r.value[at[0]++];
+			}
+			public int[] pair(int i,int n) {int x=(int)next(INT,n),y=(int)next(INT,n);return new int[]{x,y};}
+			public double uniform(int i) {return next(DOUBLE,0);}
+			public double[] direction(int i) {double x=1-2*next(DOUBLE,0),s=Math.sqrt(1-x*x),f=2*Math.PI*next(DOUBLE,0);return new double[]{x,s*Math.cos(f),s*Math.sin(f)};}
+			public double[] wall(int w,int i) {double g=next(GAUSSIAN,0),h=next(GAUSSIAN,0);return new double[]{g,h,Math.sqrt(-1*Math.log(1-next(DOUBLE,0)))};}
+		};
+		long collisions=0,hits=0,grew=0,draws=0;double eW=0,eC=0,eY=0,eM=0;double[] mx=o.MX.clone();
+		for (int t=1;t<=steps;t++) {
+			p.step();
+			at[0]=0;
+			List<double[]> top=new ArrayList<>(),bottom=new ArrayList<>();
+			for (double[] q:o.pk) if (q[2]>0) {if (o.dt>(o.Ly-q[0])/q[2]) top.add(q);} else if (o.dt>-q[0]/q[2]) bottom.add(q);
+			hits+=top.size()+bottom.size();
+			o.move(d,bottom,top);
+			List<List<double[]>> cells=o.sort();
+			for (int k=0;k<o.cells;k++) {
+				o.collideCell(k,cells.get(k),d);
+				if (o.collisions[k]!=p.collisions(k)) throw new AssertionError("step "+t+", cell "+k+": "+o.collisions[k]+" collisions, old code "+p.collisions(k));
+				collisions+=o.collisions[k];
+				eM=Math.max(eM,Math.max(Math.abs(o.MX[k]/p.mx(k)-1),Math.abs(o.carryOver[k]-p.carryOver(k))));
+				if (o.MX[k]!=mx[k]) {grew++;mx[k]=o.MX[k];}
+			}
+			if (at[0]!=r.n) throw new AssertionError("step "+t+": the old code drew "+r.n+" random numbers, "+at[0]+" were used");
+			draws+=r.n;
+			for (int i=0;i<N;i++) {
+				double[] q=o.pk.get(i);
+				eY=Math.max(eY,Math.abs(q[0]-p.gas.y[i])/o.dy);
+				eC=Math.max(eC,Math.max(Math.abs(q[1]-p.gas.Cx[i]),Math.max(Math.abs(q[2]-p.gas.Cy[i]),Math.abs(q[3]-p.gas.Cz[i])))/o.mpvRef);
+				if (!o.regular) eW=Math.max(eW,Math.abs(q[4]/p.gas.w[i]-1));
+			}
+			if (t==steps||t%Math.max(1,steps/4)==0) {
+				System.out.printf(Locale.ROOT,"  %d steps: %d random numbers, %d collisions, %d wall hits, MX grew %d times. Largest differences: velocity %.1e, position %.1e, weight %.1e, MX and carry-over %.1e%n",t,draws,collisions,hits,grew,eC,eY,eW,eM);
+				System.out.flush();
+			}
+		}
+		if (eC>1e-12||eY>1e-12||eW>1e-7||eM>1e-5) {System.out.println("FAILED");System.exit(1);}
+		System.out.println("  same");
+	}
+}

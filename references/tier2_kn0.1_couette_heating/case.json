@@ -1,0 +1,87 @@
+{
+  "name": "tier2_kn0.1_couette_heating",
+  "tier": 2,
+  "kind": "steady",
+  "description": "Steady Couette heating, Kn 0.1",
+  "parameters": {
+    "knudsen": 0.1,
+    "cells": 20,
+    "particles_per_cell": 3000,
+    "neighbours_per_kernel": 10,
+    "time_step_over_mean_collision_time": 0.5,
+    "wall_speed_over_most_probable_speed": 0.15,
+    "wall_temperature_top_K": 300.0,
+    "wall_temperature_bottom_K": 300.0,
+    "reference_temperature_K": 300.0,
+    "reference_number_density_per_m3": 1.4e+17,
+    "molecular_mass_kg": 5e-26,
+    "molecular_diameter_m": 4e-10,
+    "total_steps": 900000,
+    "transient_snapshots": 50,
+    "steady_sampling_starts_at_step": 800
+  },
+  "derived": {
+    "mean_free_path_m": 10.048173171396273,
+    "most_probable_speed_m_per_s": 407.0356691986588,
+    "mean_collision_time_s": 0.021877579084187086,
+    "domain_height_m": 100.48173171396273
+  },
+  "units": "SI: density 1/m^3, velocity m/s, temperature K, heat flux W/m^2",
+  "columns": {
+    "snapshot": "time step index (0-based) for transient cases; 'steady' for the steady-state average",
+    "cell": "cell index from the bottom wall, 0-based",
+    "y_over_height": "cell centre, as a fraction of the wall spacing",
+    "samples": "number of samples accumulated in this row (ensembles for a snapshot, steps for steady)",
+    "<quantity>_err": "one standard error of the value beside it (final_code.csv only)"
+  },
+  "source": {
+    "archive_folder": "0.1-20-1-0.15-3000-10",
+    "file": "output.result",
+    "sha256": "59bc6e1ecdc6e53dce5780fda8a7a7e212374ea485fd72c6ec32f7592c25f7e3",
+    "code_under_which_it_ran": "0.1-20-1-0.15-3000-10/edu (saved beside the result)"
+  },
+  "corrections": [
+    "Velocities recomputed with exact division. The PhD code divides two integer counters when forming velocity, making it too small by up to 1/(particles per cell); temperature and heat flux use velocity and shift slightly too."
+  ],
+  "reference_sets": {
+    "final_code": {
+      "file": "final_code.csv",
+      "method": "variance-reduced DSMC",
+      "use": "same-algorithm mode: a port or optimisation must match this within 1% of signal",
+      "code": {
+        "repository": "DSMCVR3D submodule",
+        "commit": "a08d871",
+        "banner_version": 20,
+        "correction": "velocity integer division fixed, as below"
+      },
+      "replicas": 96,
+      "seeds": "200000 to 200095",
+      "produced_by": "tools/validation/run_java_check.py",
+      "error_bars": "standard error over independent replicas"
+    },
+    "thesis_archive": {
+      "file": "thesis_archive.csv",
+      "method": "variance-reduced DSMC, older code version",
+      "use": "record of the published results; not used for pass or fail",
+      "source": {
+        "archive_folder": "0.1-20-1-0.15-3000-10",
+        "file": "output.result",
+        "sha256": "59bc6e1ecdc6e53dce5780fda8a7a7e212374ea485fd72c6ec32f7592c25f7e3",
+        "code_under_which_it_ran": "0.1-20-1-0.15-3000-10/edu (saved beside the result)"
+      },
+      "error_bars": "not stored in the archive"
+    },
+    "dsmc": {
+      "file": "dsmc.csv",
+      "method": "plain DSMC",
+      "use": "physics mode: measures how far a method is from the true solution",
+      "source": {
+        "archive_folder": "DSMC-0.1-20-1-0.15-3000-10",
+        "file": "output.result",
+        "sha256": "feb94dc036cfff33df78bc690682854e66fa77488e1d4c559f102bd380374da9"
+      },
+      "particles_per_cell": 3000,
+      "error_bars": "not stored in the archive"
+    }
+  }
+}

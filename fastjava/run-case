@@ -1,0 +1,4 @@
+#!/bin/sh
+# run-case [--mode vr|dsmc] [--precision double|single] <case.json> <out-file> --seed S --replicas R --samples N --workers W
+here="$(cd "$(dirname "$0")" && pwd)"
+exec java @"$here/jvm.options" $FASTVR_JAVA_OPTS -cp "$here/build" fastvr.RunCase "$@"

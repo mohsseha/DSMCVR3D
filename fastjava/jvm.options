@@ -1,0 +1,3 @@
+-Xmx1500m -XX:+UseSerialGC -XX:ObjectAlignmentInBytes=64
+--add-modules jdk.incubator.vector -Djdk.incubator.vector.VECTOR_ACCESS_OOB_CHECK=0
+-XX:CompileCommand=quiet -XX:CompileCommand=dontinline,fastvr.Passes*::* -XX:CompileCommand=inline,fastvr.FastMath::*
