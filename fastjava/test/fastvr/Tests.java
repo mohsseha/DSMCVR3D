@@ -320,10 +320,11 @@ public final class Tests {
 	}
 
 	public static void main(String[] a) throws Exception {
-		if (a.length>0&&a[0].equals("long")) {            // long <case.json> <steps> [engine]
+		if (a.length>0&&a[0].equals("long")) {            // long <case.json> <steps> [scan|ordered|grid|plain]
 			CaseFile c=new CaseFile(Path.of(a[1]));
 			follow=true;
-			steps((a.length>3?a[3]:Replica.engine(c))+", "+c.name+", "+c.perCell+" per cell, "+c.neighbours+" neighbours",c,true,Integer.parseInt(a[2]),0,0);
+			String engine=a.length>3?a[3]:Replica.engine(c);
+			steps(engine+", "+c.name+", "+c.perCell+" per cell, "+c.neighbours+" neighbours",c,!engine.equals("plain"),Integer.parseInt(a[2]),0,0);
 			System.exit(failed==0?0:1);
 		}
 		Rng g=new Rng(1);
