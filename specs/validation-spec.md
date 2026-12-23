@@ -89,6 +89,10 @@ The harness language is an implementation choice.
 - `calibrate_suite.py`: measures false alarms, sample needs and detection from
   stored replicas; writes `suite_calibration.json`. `selftest_suite.py`: checks
   the runner on correct, broken and known-different results.
+- `new_flows.py`: flows outside the four cases; stored replicas of the old code
+  (`new_flows/`) against the code under test, by a test that shuffles the labels.
+- Step by step, on the old code's own random numbers: `random_settings.py` and
+  `replay_old_code.py`, kept with the code they test. `validate.sh` runs all.
 
 The runner extends the call of section 3 with
 `--seed S --replicas R --samples N --workers W`. Replica i uses a random stream

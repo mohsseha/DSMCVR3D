@@ -425,3 +425,57 @@ probable speed, without any signal, T mean collision times after a start with we
 So at Kn 0.1 with 10 neighbours a long steady run has a noise floor that does not depend on the signal; the averaging over more neighbours removes it, or slows it
 down very much. At Kn 1 and 10 it is not there. The transient reference case ends after 16 collision times, before it matters (1e-14 at T = 15). How the growth
 rate depends on Knudsen number, neighbours, particles and time step has not been measured.
+
+## 31. Review of the whole version, and more flows against the original (Dec 22, afternoon to night)
+
+**Review** by a second reader that had not written the code. It found no difference in the collision, wall and weight rules. What it found, all fixed:
+
+- Particles were lost when they flew 14 to 15 cells below the bottom wall in one step (time steps of 4 cell heights and more at the most probable speed; far
+  outside any case here). Fixed, tested (`longFlights`); time steps above 2.7 cell heights are now refused.
+- More than 2^24 particle slots would have mixed up particle numbers. Now refused.
+- Impossible case files were accepted, an unwritable output file was noticed only after the run. Now refused at the start.
+- Tests that could pass without comparing: a NaN in the replay counted as equal, any failure of the fast code counted as "diverged", the averages test passed
+  with nothing to test, single precision stopped comparing after the first particle that changed cells. All strict now. Rules broken on purpose
+  (NaN, the lost particles) are noticed.
+
+Output is byte-identical to the build before (ver21a) in the four reference cases, both modes, both precisions, short runs.
+
+**Random settings**, `tools/random_settings.py` with the strict checker (the 13 settings flagged in entry 30 pass it too, or run away in step), original -> written-out rules -> fast code, every particle after every step:
+
+| seed | settings | the same | weights ran away | different | collisions |
+|---|---|---|---|---|---|
+| 3000 | 200 | 185 | 15 | 0 | 46.3 million |
+| 4000 | 400 | 379 | 21 | 0 | 78.6 million |
+
+"Ran away" counts only if both links agree until then. Setting 4050 was flagged at first: both codes reach NaN in the same step, which the checker did not know.
+Largest differences: original to rules, velocity 0 and weight 1e-9; rules to fast code, velocity 2e-15 and weight 4e-11.
+
+**Eight flows as averages**, `tools/validation/new_flows.py`, independent random numbers, twice as many replicas of the fast code. Amplitude of the departure from
+equilibrium, fast code against original in %, one standard error:
+
+| flow | replicas, original | smallest p-value | velocity | temperature | heat flux |
+|---|---|---|---|---|---|
+| mixed, Kn 0.3 | 160 | 0.46 | +0.03 +- 0.03 | +0.05 +- 0.06 | -0.04 +- 0.03 |
+| heat, Kn 3 | 160 | 0.35 | - | +0.04 +- 0.05 | 0.00 +- 0.01 |
+| startup, Kn 1 | 200 | 0.50 | +0.01 +- 0.03 | +0.14 +- 0.37 | -0.74 +- 0.61 |
+| tiny_signal, Kn 1 | 160 | 0.27 | +0.02 +- 0.04 | - | - |
+| many_neighbours, Kn 0.1 | 160 | 0.30 | - | -0.02 +- 0.04 | -0.01 +- 0.05 |
+| strong, Kn 0.5 | 160 | 0.15 | +0.02 +- 0.02 | -0.13 +- 0.09 | +0.09 +- 0.05 |
+| free, Kn 20 | 160 | 0.21 | -0.08 +- 0.10 | +0.24 +- 0.15 | +0.02 +- 0.02 |
+| heat_startup, Kn 0.3 | 200 | 0.46 | - | -0.03 +- 0.04 | -0.02 +- 0.07 |
+
+None is different (that would need a p-value below 0.0025). In "strong" one of 320 replicas of the fast code ran away, none of 160 of the original.
+
+**How often weights run away.** Flow "runaway": as "strong", but 400 particles per cell and 10 neighbours. A first comparison, 2 of 160 replicas of the original and 24 of 640 of the fast
+code, left the question open whether the fast code loses more. Repeated with other random numbers: 13 of 480 (2.7%) and 17 of 960 (1.8%), p = 0.25. So no. The
+averages of the surviving replicas agree (smallest p-value 0.23; velocity -0.01 +- 0.02%, temperature +0.10 +- 0.08%, heat flux -0.02 +- 0.04%). The two codes
+do not stop at the same place: the fast one as soon as a density estimate is negative, the original at "w is NaN". Of the first 24 lost replicas, 22 also died under
+the original's rules 1 to 15 steps later, and 2 recovered.
+
+**Do the tests notice mistakes?** `tools/break_rules.py` breaks one rule at a time in a copy and runs `test.sh`. First run: 26 of 28 noticed. One of the
+other two was no mistake (a constant factor in the wall weights cancels in the rescaling; replaced by a real one). The other was a gap: nothing noticed if
+particles that cross the whole channel within one step got lost there. New test `acrossTheChannel` (none lost, equilibrium stays equilibrium; all engines,
+plain mode, both precisions): the code was right. Now 28 of 28. The averages: with 2% too many collision candidates `new_flows.py test` says DIFFERENT for
+both flows tried (startup, velocity +0.35 +- 0.03%; heat_startup, heat flux -0.54 +- 0.07%).
+
+**Timings** repeated with the final code: unchanged (Kn 10 9.9, Kn 1 10.2, Kn 0.1 88, transient 34 ns, one thread, double).

@@ -40,7 +40,20 @@ temperature and heat flux per cell, each with an error bar from the scatter of t
 
 ## How we know it is the same method
 
-(Being measured; results of the long checks go here.)
+Same input, same random numbers, then compare every particle after every step. And because that can only cover short runs, compare averages
+over long ones too.
+
+| Check | What was compared | Result |
+|---|---|---|
+| Step by step, random settings | 600 random flows (Knudsen number, cells, particles, walls, time step, neighbours), 125 million collisions: the original runs, version 21 gets its random numbers | The same collisions in every one, velocities to 2e-15, weights to 1e-9. In 36 flows the weights ran away; the same up to that step |
+| Four reference flows | Long averages with independent random numbers | Within 1% everywhere, beyond error bars; velocity within 0.1%, temperature 0.4%, heat flux 0.8% |
+| Eight more flows | Kn 0.1 to 20, fast and very slow walls, heating, start-up in time; 160 to 200 runs of the original against twice as many | No difference in any. Velocity within 0.1%, temperature within 0.25%, heat flux within 0.8% |
+| How often weights run away | A flow chosen to be unstable, 480 runs of the original and 960 new ones | 2.7% and 1.8% of the runs, within chance; the averages of the others agree |
+| Do the checks notice errors? | 28 rules broken on purpose, one at a time; and a collision rate 2% too high in the averages | All 28 noticed step by step; the averages noticed the 2% in both flows tried |
+
+**Still open:** at Kn 1 with 1,600 particles per cell the mean temperature came out 0.45 ± 0.15% lower than the original's (percent of the change, not
+of the temperature). The two agree step by step at these settings, so it is probably chance. A longer comparison would settle it
+([LOG.md, entry 23](fastjava/LOG.md)).
 
 Check it yourself (also needs Python 3 with numpy):
 
