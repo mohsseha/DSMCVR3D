@@ -46,7 +46,7 @@ over long ones too.
 | Check | What was compared | Result |
 |---|---|---|
 | Step by step, random settings | 600 random flows (Knudsen number, cells, particles, walls, time step, neighbours), 125 million collisions: the original runs, version 21 gets its random numbers | The same collisions in every one, velocities to 2e-15, weights to 1e-9. In 36 flows the weights ran away; the same up to that step |
-| Four reference flows | Long averages with independent random numbers | Within 1% everywhere, beyond error bars; velocity within 0.1%, temperature 0.4%, heat flux 0.8% |
+| Four reference flows | Long averages with independent random numbers | Worst cell: velocity along the walls 0.1% off, temperature 0.6%, heat flux 0.8%, velocity across 0.7%; all within the error bars |
 | Eight more flows | Kn 0.1 to 20, fast and very slow walls, heating, start-up in time; 160 to 200 runs of the original against twice as many | No difference in any. Velocity within 0.1%, temperature within 0.25%, heat flux within 0.8% |
 | How often weights run away | A flow chosen to be unstable, 480 runs of the original and 960 new ones | 2.7% and 1.8% of the runs, within chance; the averages of the others agree |
 | Do the checks notice errors? | 28 rules broken on purpose, one at a time; and a collision rate 2% too high in the averages | All 28 noticed step by step; the averages noticed the 2% in both flows tried |
@@ -57,17 +57,18 @@ of the temperature). The two agree step by step at these settings, so it is prob
 
 Check it yourself (also needs Python 3 with numpy):
 
-    ./validate.sh quick          about 5 minutes
+    ./validate.sh quick          4 minutes
     ./validate.sh full           1 to 2 hours
-    ./validate.sh extensive      2 to 3 hours
+    ./validate.sh extensive      2 hours
 
 ## What to know before using it
 
 - **The method has a bias** that shrinks with more particles per cell. With 100 particles per cell at Kn 1 the temperature change is 8% off
   plain DSMC. Version 21 reproduces that on purpose.
-- Weights can now and then grow without limit, and the run then stops, in both versions. It happens with few particles per cell (about 100), with 1 or 2
-  neighbours, and in strong flows: at Kn 0.5 with walls at 0.3 of the most probable speed, 2% of the runs with 400 particles per cell and 10 neighbours,
-  1 in 480 with 1,000 and 20.
+- Weights can now and then grow without limit, and the run then stops, in both versions. It happens with few particles per cell (the
+  Kn 1 reference flow, 100 per cell: 7 of 1,200 runs of 300,000 steps), with 1 or 2 neighbours, and in strong flows: at Kn 0.5 with walls at 0.3 of the
+  most probable speed, 2% of the runs with 400 particles per cell and 10 neighbours, 1 in 480 with 1,000 and 20. `--skip-diverged` leaves such
+  runs out and counts them.
 - Close to Kn 0.1 with fast walls, plain DSMC needs less computing for the same error. The advantage grows as the flow gets weaker.
 - `--precision single` is up to 40% faster, but an approximation and less tested.
 - One line of the original is corrected in all comparisons: it divided two integers when averaging the velocity, which made it

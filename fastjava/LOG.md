@@ -472,6 +472,12 @@ averages of the surviving replicas agree (smallest p-value 0.23; velocity -0.01 
 do not stop at the same place: the fast one as soon as a density estimate is negative, the original at "w is NaN". Of the first 24 lost replicas, 22 also died under
 the original's rules 1 to 15 steps later, and 2 recovered.
 
+**The Kn 1 reference case loses replicas too.** The first full validation from a fresh clone ended with ERROR there: seed 201100020 ran away after 57,000 steps (largest
+weight 2.4, 6.6, 20, 118, then infinite, within 20 steps). Builds v07, v08 and ver21a lose the same replicas; entries 20 to 28 happened to use seeds without one, so
+"the lost replica" of entry 27 was not a matter of single precision. Rate: 7 of 1,200 replicas of 300,000 steps. All 7 states given to the original's rules: dead
+within 1 or 2 steps, every one. The original lost 0 of 144, where 0.8 are to be expected. `run_suite.py --allow-lost` (used by `validate.sh`) now counts lost replicas
+and compares the rate instead of ending with an error; the case passes at those seeds with 2 of 80 lost (velocity 0.07%, temperature 0.55%, heat flux 0.36%).
+
 **Do the tests notice mistakes?** `tools/break_rules.py` breaks one rule at a time in a copy and runs `test.sh`. First run: 26 of 28 noticed. One of the
 other two was no mistake (a constant factor in the wall weights cancels in the rescaling; replaced by a real one). The other was a gap: nothing noticed if
 particles that cross the whole channel within one step got lost there. New test `acrossTheChannel` (none lost, equilibrium stays equilibrium; all engines,

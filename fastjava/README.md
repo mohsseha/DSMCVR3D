@@ -22,7 +22,7 @@ Full comparison, conditions and open points: RESULTS.md.
     ./run-case [--mode vr|dsmc] [--precision double|single] <case.json> <out.csv> --seed S --replicas R --samples N [--workers W] [--each FILE] [--skip-diverged]
 
 - `--mode dsmc` is plain DSMC without weights. `--precision single` is an approximation, off by default, 0 to 40% faster. It passes the
-  full level in all four cases, but one Kn 1 replica in about 150 was lost (LOG.md 27, 28).
+  full level in all four cases (LOG.md 27, 28).
 - Input and output are those of `specs/validation-spec.md` section 3. Steady: N sampled steps per replica after
   `steady_sampling_starts_at_step`. Transient: N ensembles per replica. Error bars come from the scatter of the replicas.
 - Replica i uses the random stream of seed S+i; the result does not depend on W (tested).
@@ -32,7 +32,7 @@ Full comparison, conditions and open points: RESULTS.md.
 - Refused at the start: time steps in which the most probable speed covers more than 2.7 cell heights, fewer than 20 particles per
   cell (as in the original), more than about 14 million particles in a replica, and case files with impossible numbers.
 - It stops with an error, never silently, if a cell gets more particles than it has room for,
-  if the weights diverge (seen with 1 and 2 neighbours per ball, and once in about 150 replicas at Kn 1 in single precision; the old
+  if the weights diverge (seen with 1 and 2 neighbours per ball, in strong flows, and in 7 of 1,200 replicas of the Kn 1 reference case; the old
   code dies in the same way, with "w is NaN"), or above some 45,000 particles per cell. The message names the seed of the lost replica.
 
 Validation: `./validate.sh` in the repository root runs everything. The pieces (from the root; long runs on a frozen copy, so that

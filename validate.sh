@@ -1,9 +1,9 @@
 #!/bin/sh
 # Is the fast code still the original one?
 #
-#   ./validate.sh quick        about 5 minutes: exact tests, 20 random settings, short runs of the four reference cases
+#   ./validate.sh quick        4 minutes: exact tests, 20 random settings, short runs of the four reference cases
 #   ./validate.sh full         1 to 2 hours: 60 random settings, new flows, the four reference cases at 1% of signal
-#   ./validate.sh extensive    2 to 3 hours: the same with 200 random settings, long replays of the original code,
+#   ./validate.sh extensive    2 hours: the same with 200 random settings, long replays of the original code,
 #                                             and 28 rules broken on purpose, which the exact tests must notice
 #
 #   SEED=n ./validate.sh ...   other random numbers and other random settings (default 1)
