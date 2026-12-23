@@ -446,6 +446,7 @@ Output is byte-identical to the build before (ver21a) in the four reference case
 |---|---|---|---|---|---|
 | 3000 | 200 | 185 | 15 | 0 | 46.3 million |
 | 4000 | 400 | 379 | 21 | 0 | 78.6 million |
+| 10000 | 200 | 187 | 13 | 0 | 44.7 million |
 
 "Ran away" counts only if both links agree until then. Setting 4050 was flagged at first: both codes reach NaN in the same step, which the checker did not know.
 Largest differences: original to rules, velocity 0 and weight 1e-9; rules to fast code, velocity 2e-15 and weight 4e-11.
@@ -485,3 +486,16 @@ plain mode, both precisions): the code was right. Now 28 of 28. The averages: wi
 both flows tried (startup, velocity +0.35 +- 0.03%; heat_startup, heat flux -0.54 +- 0.07%).
 
 **Timings** repeated with the final code: unchanged (Kn 10 9.9, Kn 1 10.2, Kn 0.1 88, transient 34 ns, one thread, double).
+
+**The whole validation from a fresh clone** (Dec 23, 02:01 to 03:57, commit 3b28ada): `./validate.sh extensive` ends with "nothing wrong found". Exact tests, 200 random
+settings (seed 10000 above), 28 of 28 broken rules noticed, long replays of the original, 9 flows none different, four reference cases PASS:
+
+| case | velocity along the walls | temperature | heat flux | velocity across |
+|---|---|---|---|---|
+| Kn 10 | 0.11 | 0.07 | 0.33 | - |
+| Kn 1 (2 of 80 replicas ran away, 0 of 144 of the original, p = 0.13) | 0.07 | 0.55 | 0.36 | - |
+| Kn 0.1 | 0.01 | 0.11 | 0.25 | - |
+| Kn 0.1, temperature step in time | - | 0.34 | 0.75 | 0.68 |
+
+Worst cell, % of the signal. In the transient the worst of thousands of rows is 4.0 error bars off, where chance allows 5.5. The clone was
+validated twice, with the same seeds, so the second time is no new evidence for the averages.

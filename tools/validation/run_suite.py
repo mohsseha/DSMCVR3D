@@ -279,7 +279,7 @@ def report(S):
         verdict = "not available" if c["rejected"] is None else "REJECTED by " + ", ".join(c["rejected"]) if c["rejected"] else "not rejected"
         L.append(f"  same-code test: {verdict}")
         if c["rejected"] is not None:
-            L.append("    value/limit: " + "  ".join(f"{t} {abs(v['value']):.3g}/{abs(v['critical']):.3g}" for t, v in c["tests"].items() if v["critical"] is not None))
+            L.append("    value/limit: " + "  ".join(f"{t} {abs(v['value']):.3g}/{'at least ' if t == 'modes_low' else ''}{abs(v['critical']):.3g}" for t, v in c["tests"].items() if v["critical"] is not None))
         L += [f"  note: {n}" for n in r["notes"]]
     L += ["", f"RESULT: {S['result']}  (exit code {EXIT[S['result']]})   total wall {S['wall_seconds']:.0f} s"]
     if S["result"] == "INCONCLUSIVE":
