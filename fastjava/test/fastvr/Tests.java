@@ -304,6 +304,45 @@ public final class Tests {
 		System.clearProperty("fastvr.engine");
 		check(name+": particles lost in flights of up to 15 cells",s.K*s.N0-n,0);
 	}
+	/**
+	 * Short channel, long steps: many particles hit both walls in one step. The original treats their weights differently (README.md), so there is
+	 * nothing to replay. Instead: none is lost, and between equal walls at rest density and energy stay those of equilibrium, in every cell.
+	 */
+	static void acrossTheChannel(String name,boolean vr) throws Exception {
+		if (vr) System.setProperty("fastvr.engine",name);
+		if (single) name="single: "+name;
+		final CaseFile c=make(10,3,1000,0.08,0,0);
+		final Replica s=Replica.create(c,vr,single);
+		final int K=s.K,batches=60,steps=10;
+		final double[] sum=new double[2*K],sq=new double[2*K];
+		int lost=0;
+		s.newReplica(new Rng(17));s.begin();
+		for (int b=0;b<batches;b++) {
+			final double[] m=new double[2*K];
+			for (int t=0;t<steps;t++) {
+				s.step(null,0,false);
+				int all=0;
+				for (int k=0;k<K;k++) {
+					final int n=s.end[k]-s.start(k);
+					all+=n;m[2*k]+=n/(double)(steps*s.N0);
+					for (int i=s.start(k);i<s.end[k];i++) {
+						final double x=data(s).cx(i),v=data(s).cy(i),z=data(s).cz(i);
+						m[2*k+1]+=(x*x+v*v+z*z)/1.5/(steps*s.N0);
+					}
+				}
+				lost=Math.max(lost,Math.abs(K*s.N0-all));
+			}
+			for (int j=0;j<2*K;j++) {sum[j]+=m[j];sq[j]+=m[j]*m[j];}
+		}
+		System.clearProperty("fastvr.engine");
+		double worst=0;
+		for (int j=0;j<2*K;j++) {
+			final double mean=sum[j]/batches,error=Math.sqrt((sq[j]/batches-mean*mean)/(batches-1));
+			worst=Math.max(worst,Math.abs(mean-1)/error);
+		}
+		check(name+": particles lost when they cross the whole channel",lost,0);
+		check(name+": density and energy of equilibrium there, in standard errors",worst,4.5);
+	}
 	/** case files that must be refused */
 	static void refusals() {
 		String[][] bad={{"\"steady\"","\"Steady\""},{"\"knudsen\":1.0","\"knudsen\":0"},{"\"knudsen\":1.0","\"knudsen\":-1"},{"\"knudsen\":1.0","\"kn\":1"},{"\"cells\":24","\"cells\":24.9"},{"\"cells\":24","\"cells\":0"},
@@ -460,6 +499,8 @@ public final class Tests {
 			steps("ordered, Kn 10, walls at different temperatures, MX growing",make(10,10,1000,0.02,0.15,10),true,6,single?5:3,single?0.02:0.2);
 			longFlights("plain",make(10,25,200,0.01,0.1,10),false);
 			for (String engine:new String[]{"scan","grid"}) longFlights(engine,make(10,25,200,0.01,0.1,10),true);
+			acrossTheChannel("plain",false);
+			for (String engine:new String[]{"scan","ordered","grid"}) acrossTheChannel(engine,true);
 			reproducible("plain",make(1,24,100,1/24.,0.085,10),false,200);
 			reproducible("scan",make(1,24,100,1/24.,0.085,10),true,200);
 			reproducible("ordered",make(10,10,3000,0.01,0.15,10),true,30);

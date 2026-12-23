@@ -3,7 +3,8 @@
 #
 #   ./validate.sh quick        about 5 minutes: exact tests, 20 random settings, short runs of the four reference cases
 #   ./validate.sh full         1 to 2 hours: 60 random settings, new flows, the four reference cases at 1% of signal
-#   ./validate.sh extensive    2 to 3 hours: the same with 200 random settings, and long replays of the original code
+#   ./validate.sh extensive    2 to 3 hours: the same with 200 random settings, long replays of the original code,
+#                                             and 28 rules broken on purpose, which the exact tests must notice
 #
 #   SEED=n ./validate.sh ...   other random numbers and other random settings (default 1)
 #
@@ -22,6 +23,7 @@ step() {   # step <name> <exit codes that are good> <command ...>
 step "build" 0 fastjava/build.sh
 step "exact tests, step by step" 0 fastjava/test.sh
 step "original against fast code, $settings random settings" 0 python3 fastjava/tools/random_settings.py --count $settings --seconds $sec --seed $((seed * 10000)) --workers 6
+[ $level = extensive ] && step "rules broken on purpose are noticed" 0 python3 fastjava/tools/break_rules.py
 [ $level = extensive ] && step "original code, long replays" 0 python3 fastjava/tools/replay_old_code.py
 if [ $level = quick ]; then
   step "four reference cases, short" "0 2" python3 tools/validation/run_suite.py quick --keep-going --code fastjava/run-case --seed $((200000000 + seed * 1000000)) --out "$out/suite"

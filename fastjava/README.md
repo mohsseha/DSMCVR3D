@@ -44,6 +44,7 @@ later builds do not disturb them):
     python3 tools/validation/new_flows.py test                          averages, for flows outside the four reference cases
     python3 fastjava/tools/check_plain.py <case> <result.csv>           plain mode, against the archived DSMC runs
     python3 fastjava/tools/check_variants.py <run-case> <tag> ...       other settings, against the old runs in runs/variants
+    python3 fastjava/tools/break_rules.py                               breaks 28 rules one at a time; the exact tests must notice every one
     fastjava/tools/replay_old_code.py                                   the real old code against the test transcription, draw by draw
     fastjava/test.sh long <case.json> <steps> [scan|ordered|grid]       the fast code against the transcription over a long run
 
