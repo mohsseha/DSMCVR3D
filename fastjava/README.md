@@ -19,7 +19,7 @@ Full comparison, conditions and open points: RESULTS.md.
 
     ./build.sh                 compile into build/ (needs only a JDK; written with OpenJDK 23)
     ./test.sh                  deterministic tests against the rules of the old code, about 20 s
-    ./run-case [--mode vr|dsmc] [--precision double|single] <case.json> <out.csv> --seed S --replicas R --samples N [--workers W] [--each FILE]
+    ./run-case [--mode vr|dsmc] [--precision double|single] <case.json> <out.csv> --seed S --replicas R --samples N [--workers W] [--each FILE] [--skip-diverged]
 
 - `--mode dsmc` is plain DSMC without weights. `--precision single` is an approximation, off by default, 0 to 40% faster. It passes the
   full level in all four cases, but one Kn 1 replica in about 150 was lost (LOG.md 27, 28).
@@ -27,6 +27,8 @@ Full comparison, conditions and open points: RESULTS.md.
   `steady_sampling_starts_at_step`. Transient: N ensembles per replica. Error bars come from the scatter of the replicas.
 - Replica i uses the random stream of seed S+i; the result does not depend on W (tested).
 - `--each FILE` also writes the result of every single replica.
+- `--skip-diverged`: a replica whose weights diverge is left out and counted, instead of ending the run. Then look at the count: if more than
+  a few are lost, the averages are over a selection.
 - Refused at the start: time steps in which the most probable speed covers more than 2.7 cell heights, fewer than 20 particles per
   cell (as in the original), more than about 14 million particles in a replica, and case files with impossible numbers.
 - It stops with an error, never silently, if a cell gets more particles than it has room for,

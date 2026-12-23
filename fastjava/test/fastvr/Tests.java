@@ -331,11 +331,26 @@ public final class Tests {
 	/** replica i must depend on seed + i only: not on the number of threads, nor on what its thread computed before */
 	static void reproducible(String name,CaseFile c,boolean vr,int samples) throws Exception {
 		if (single) name="single: "+name;
-		double[][][] a=RunCase.run(c,vr,single,500,5,samples,1),b=RunCase.run(c,vr,single,500,5,samples,5),d=RunCase.run(c,vr,single,503,2,samples,2);
+		double[][][] a=RunCase.run(c,vr,single,500,5,samples,1,false),b=RunCase.run(c,vr,single,500,5,samples,5,false),d=RunCase.run(c,vr,single,503,2,samples,2,false);
 		int differ=0;
 		for (int r=0;r<5;r++) for (int i=0;i<a[r].length;i++) if (!Arrays.equals(a[r][i],b[r][i])) differ++;
 		for (int r=0;r<2;r++) for (int i=0;i<a[r].length;i++) if (!Arrays.equals(a[r+3][i],d[r][i])) differ++;
 		check(name+": rows that depend on threads or on earlier replicas",differ,0);
+	}
+
+	/** --skip-diverged: a replica whose weights ran away is left out, and the others are what they are without it */
+	static void leftOut(CaseFile c,int samples) throws Exception {
+		final int n=24;
+		double[][][] a=RunCase.run(c,true,false,900,n,samples,1,true),b=RunCase.run(c,true,false,900,n,samples,6,true);
+		int lost=0,differ=0;
+		for (int r=0;r<n;r++) {
+			double[][] alone;
+			try {alone=RunCase.replica(c,Replica.create(c,true,false),new Rng(900+r),samples);} catch (Replica.Diverged e) {alone=null;lost++;}
+			if (!Arrays.deepEquals(a[r],alone)||!Arrays.deepEquals(b[r],alone)) differ++;
+		}
+		System.out.println("     "+lost+" of "+n+" diverged");
+		check("left out: replicas that are not the same as alone",differ,0);
+		check("left out: this case has both kinds (0 = yes)",lost>0&&lost<n?0:1,0);
 	}
 
 	/**
@@ -450,6 +465,7 @@ public final class Tests {
 			reproducible("ordered",make(10,10,3000,0.01,0.15,10),true,30);
 			reproducible("grid",make(0.1,4,3000,0.5,0.15,10),true,10);
 			reproducible("ordered, transient",new CaseFile(make(10,10,1000,0.01,0.15,10),10,5),true,3);
+			if (!single) leftOut(make(0.5,8,60,0.1,0.3,30,3),300);
 			reproducible("grid, transient",new CaseFile(make(0.1,4,1000,0.5,0.15,10),10,5),true,3);
 			production("production, plain, 100 per cell",make(1,24,100,1/24.,0,0),false,4000);
 			production("production, plain, 3000 per cell",make(0.1,4,3000,0.5,0,0),false,300);

@@ -7,12 +7,13 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /** Runs independent replicas of one case and writes their mean with error bars; interface of tools/validation/run_suite.py. */
 public final class RunCase {
-	static final String USAGE="run-case [--mode vr|dsmc] [--precision double|single] <case.json> <out-file> --seed S --replicas R --samples N [--workers W] [--each FILE]";
+	static final String USAGE="run-case [--mode vr|dsmc] [--precision double|single] <case.json> <out-file> --seed S --replicas R --samples N [--workers W] [--each FILE] [--skip-diverged]";
 
 	public static void main(String[] args) throws Exception {
 		String mode="vr",precision="double";
 		long seed=1;int replicas=8,samples=0,workers=Runtime.getRuntime().availableProcessors();
 		String each=null;                                 // also write every replica by itself
+		boolean skip=false;                               // leave out replicas whose weights ran away, instead of stopping
 		List<String> files=new ArrayList<>();
 		for (int i=0;i<args.length;i++) {
 			switch (args[i]) {
@@ -22,6 +23,7 @@ public final class RunCase {
 				case "--replicas": replicas=Integer.parseInt(args[++i]);break;
 				case "--samples": samples=Integer.parseInt(args[++i]);break;
 				case "--each": each=args[++i];break;
+				case "--skip-diverged": skip=true;break;
 				case "--workers": workers=Integer.parseInt(args[++i]);break;
 				default:
 					if (args[i].startsWith("--")) fail("unknown option "+args[i]);
@@ -38,8 +40,11 @@ public final class RunCase {
 		} catch (NoSuchFileException e) {fail("no such file or folder: "+e.getMessage());
 		} catch (IOException|IllegalArgumentException|ArithmeticException|StringIndexOutOfBoundsException e) {fail(files.get(0)+": "+e.getMessage());}
 		long t0=System.nanoTime();
-		double[][][] all=run(c,mode.equals("vr"),precision.equals("single"),seed,replicas,samples,workers);
-		write(Path.of(files.get(1)),c,all,(long)replicas*samples);
+		double[][][] all=run(c,mode.equals("vr"),precision.equals("single"),seed,replicas,samples,workers,skip);
+		double[][][] good=Arrays.stream(all).filter(Objects::nonNull).toArray(double[][][]::new);
+		if (good.length<2) fail("fewer than 2 of "+replicas+" replicas did not diverge: nothing to average");
+		if (good.length<replicas) System.out.printf("LEFT OUT, weights diverged: %d of %d replicas. The averages are over the others only%n",replicas-good.length,replicas);
+		write(Path.of(files.get(1)),c,good,(long)good.length*samples);
 		if (each!=null) writeEach(Path.of(each),all);
 		double steps=(double)replicas*(c.steady?c.samplingStart+1+samples:(double)samples*c.totalSteps);
 		double wall=(System.nanoTime()-t0)*1e-9;
@@ -53,8 +58,8 @@ public final class RunCase {
 		if (!there) Files.delete(f);
 	}
 
-	/** result[replica][row][quantity]; row = snapshot x cells + cell */
-	static double[][][] run(CaseFile c,boolean vr,boolean single,long seed,int replicas,int samples,int workers) throws InterruptedException {
+	/** result[replica][row][quantity]; row = snapshot x cells + cell. With skip, a replica that diverged is null; otherwise it ends the program */
+	static double[][][] run(CaseFile c,boolean vr,boolean single,long seed,int replicas,int samples,int workers,boolean skip) throws InterruptedException {
 		double[][][] all=new double[replicas][][];
 		AtomicInteger next=new AtomicInteger();
 		Throwable[] error=new Throwable[1];
@@ -64,7 +69,13 @@ public final class RunCase {
 				int r=0;
 				try {
 					Replica s=Replica.create(c,vr,single);
-					while ((r=next.getAndIncrement())<replicas) all[r]=replica(c,s,new Rng(seed+r),samples);
+					while ((r=next.getAndIncrement())<replicas) {
+						try {all[r]=replica(c,s,new Rng(seed+r),samples);}
+						catch (Replica.Diverged e) {
+							if (!skip) throw e;
+							s=Replica.create(c,vr,single);    // nothing of the diverged one may stay behind
+						}
+					}
 				} catch (Throwable e) {synchronized (error) {if (error[0]==null) error[0]=new Exception("replica with seed "+(seed+r),e);}next.set(replicas);}
 			},"replicas-"+t);
 			pool[t].start();
@@ -98,10 +109,10 @@ public final class RunCase {
 		return out;
 	}
 
-	/** one line per replica and row: replica, row (snapshot x cells + cell), the quantities of Output.NAMES */
+	/** one line per replica and row, none for replicas left out: replica, row (snapshot x cells + cell), the quantities of Output.NAMES */
 	static void writeEach(Path file,double[][][] all) throws IOException {
 		StringBuilder b=new StringBuilder("replica,row,"+String.join(",",Output.NAMES)+"\n");
-		for (int r=0;r<all.length;r++) for (int row=0;row<all[r].length;row++) {
+		for (int r=0;r<all.length;r++) if (all[r]!=null) for (int row=0;row<all[r].length;row++) {
 			b.append(r).append(',').append(row);
 			for (int q=0;q<Output.NAMES.length;q++) b.append(',').append(all[r][row][q]);
 			b.append('\n');
