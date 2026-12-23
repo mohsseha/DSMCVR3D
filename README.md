@@ -51,9 +51,8 @@ over long ones too.
 | How often weights run away | A flow chosen to be unstable, 480 runs of the original and 960 new ones | 2.7% and 1.8% of the runs, within chance; the averages of the others agree |
 | Do the checks notice errors? | 28 rules broken on purpose, one at a time; and a collision rate 2% too high in the averages | All 28 noticed step by step; the averages noticed the 2% in both flows tried |
 
-**Still open:** at Kn 1 with 1,600 particles per cell the mean temperature came out 0.45 ± 0.15% lower than the original's (percent of the change, not
-of the temperature). The two agree step by step at these settings, so it is probably chance. A longer comparison would settle it
-([LOG.md, entry 23](fastjava/LOG.md)).
+An earlier, short comparison at Kn 1 with 1,600 particles per cell had the mean temperature change 0.45 ± 0.15% below the original's. Repeated with 288 runs
+of the original and 576 new ones it is +0.12 ± 0.09%, so that was chance ([LOG.md, entry 31](fastjava/LOG.md)).
 
 Check it yourself (also needs Python 3 with numpy):
 

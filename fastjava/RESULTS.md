@@ -75,8 +75,8 @@ with the inverse square of the signal (theory, not measured here).
 
 ## Open
 
-See LOG.md 23 and 27: 0.45 +- 0.15% lower mean temperature than the old code at Kn 1 with 1,600 particles per cell, taken for chance but
-not disproved.
+Nothing. The 0.45 +- 0.15% lower mean temperature at Kn 1 with 1,600 particles per cell (LOG.md 23 and 27) was chance: +0.12 +- 0.09% in the
+long comparison (LOG.md 31).
 
 ## Single precision (separate variant, `--precision single`, off by default)
 

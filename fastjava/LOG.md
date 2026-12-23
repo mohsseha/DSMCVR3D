@@ -499,3 +499,8 @@ settings (seed 10000 above), 28 of 28 broken rules noticed, long replays of the 
 
 Worst cell, % of the signal. In the transient the worst of thousands of rows is 4.0 error bars off, where chance allows 5.5. The clone was
 validated twice, with the same seeds, so the second time is no new evidence for the averages.
+
+**The open question of entry 23 is closed** (Dec 23, `new_flows.py original open_question`, 8 hours, then `test`). Reference case Kn 1 with 1,600 particles per cell
+and 3 neighbours, new random numbers for both codes, 288 replicas of the original and 576 of the fast code, none lost. The question was fixed beforehand:
+is the mean temperature above 300 K lower than the original's by 0.45%? Original 1.2121 +- 0.0009, fast code 1.2135 +- 0.0007: +0.12 +- 0.09%. So no;
+the -0.45 +- 0.15% was chance. Nothing else differs either: smallest p-value 0.35, velocity 0.00 +- 0.01%, heat flux +0.04 +- 0.07%.
