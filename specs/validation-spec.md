@@ -98,6 +98,9 @@ The runner extends the call of section 3 with
 `--seed S --replicas R --samples N --workers W`. Replica i uses a random stream
 fixed by S + i. N is sampled steps per replica after the sampling start (steady)
 or ensembles per replica (transient). The `samples` column must equal R x N.
+With `--allow-lost` a code may leave out replicas whose weights ran away (the
+column then shows the samples used). Their number is compared with the old code's
+at the false-alarm rate of the same-code test; a rejection gives DIFFERENT.
 Each case is called twice with different seeds.
 
 Beside the verdict of section 4 the runner reports, separately:

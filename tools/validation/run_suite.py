@@ -17,6 +17,11 @@ TWO SEPARATE ANSWERS PER CASE
   same code  a calibrated test, in error bars instead of % of signal (suite_stats.py). It tells a FAIL
              from chance and sees real shifts too small, or data too few, for the 1% rule.
 
+LOST REPLICAS. In rare replicas the weights grow without limit and no result is possible, in the original code as well. Without
+--allow-lost the code must fail then, and the case ends in ERROR. With it the code is also given --skip-diverged: it leaves such replicas
+out, and its column "samples" is (replicas left) x samples. The suite then compares the number lost with the original's (none in
+the reference runs) by Fisher's exact test, with the false-alarm rate of the same-code test, 1 in 100; a rejection means DIFFERENT.
+
 RESULT AND EXIT CODE (worst case counts; the run stops at the first one marked *)
   0  PASS          all four cases: spec PASS and same-code test not rejected
   1  FAIL *        spec FAIL, or total mass not conserved
@@ -151,12 +156,15 @@ def run_case(name, a, cal, folder):
     timeout = a.timeout or 120 + 3 * OLD_SECONDS_PER_STEP[name] * steps * math.ceil(half / a.workers)
     t0, u0 = time.time(), resource.getrusage(resource.RUSAGE_CHILDREN)
     try:
-        halves = []
+        halves, left = [], []
         for b in range(2):
             out = work / f"half{b + 1}.csv"
             cmd = command(a.code, case=work / "case.json", out=out, seed=seed0 + b * half, replicas=half, samples=samples, workers=a.workers)
+            if a.allow_lost:
+                cmd.append("--skip-diverged")
             call(cmd, work / f"half{b + 1}.log", timeout)
-            halves.append(ss.read_strict(out, case, half * samples))
+            left.append(ss.replicas_left(out, half, samples) if a.allow_lost else half)
+            halves.append(ss.read_strict(out, case, left[-1] * samples))
     except (BadOutput, UnicodeDecodeError, csv.Error) as e:
         res["error"] = str(e)
     u1 = resource.getrusage(resource.RUSAGE_CHILDREN)
@@ -164,16 +172,19 @@ def run_case(name, a, cal, folder):
     res["cpu_seconds"] = round(u1.ru_utime + u1.ru_stime - u0.ru_utime - u0.ru_stime, 1)
     if "error" in res:
         return res
-    evaluate(res, case, full_case, d, halves, cal, a.dsmc)
+    res["lost"] = res["replicas"] - sum(left)
+    res["samples"] = sum(left) * samples
+    evaluate(res, case, full_case, d, halves, left, cal, a.dsmc)
     return res
 
 
-def evaluate(res, case, full_case, d, halves, cal, dsmc):
+def evaluate(res, case, full_case, d, halves, left, cal, dsmc):
     """Fill in checks, spec verdict, same-code test and status."""
     p, keys = case["parameters"], ss.expected_keys(case)
     F, FE = ss.read_strict(d / "final_code.csv", full_case)
     (x1, e1), (x2, e2) = halves
-    N, NE = (x1 + x2) / 2, np.sqrt(e1**2 + e2**2) / 2
+    a, b = left[0] / sum(left), left[1] / sum(left)
+    N, NE = a * x1 + b * x2, np.sqrt((a * e1)**2 + (b * e2)**2)
     cells = p["cells"]
     ref = ss.Reference(F, FE * cal["replicas"]**0.5, cal["replicas"], cells, len(keys) // cells, cal["mode_cov"])
 
@@ -194,10 +205,16 @@ def evaluate(res, case, full_case, d, halves, cal, dsmc):
 
     # 2. the separate same-code test
     s = ss.same_code_stats(ref, halves, res["samples"] / cal["samples_per_replica"])
-    crit = ss.critical(cal, res["replicas"])
+    crit = ss.critical(cal, sum(left))
     res["same_code"] = {"rejected": None if crit is None else [t for t in ss.TESTS if s[t] > crit[t]],
                         "tests": {t: {"value": s[t], "critical": crit and crit[t]} for t in ss.TESTS},
                         "worst_row": {"snapshot": keys[s["_where"][0]][0], "cell": keys[s["_where"][0]][1], "quantity": QUANT[s["_where"][1]]}}
+    if res["lost"]:
+        # none of the reference replicas was lost: their seeds have no gaps
+        p_lost = ss.fisher(0, cal["replicas"], res["lost"], res["replicas"])
+        res["notes"].append(f"{res['lost']} of {res['replicas']} replicas lost, weights ran away; original code 0 of {cal['replicas']}; p = {p_lost:.2f}")
+        if p_lost < ss.ALPHA_CASE:
+            res["same_code"]["rejected"] = (res["same_code"]["rejected"] or []) + ["lost"]
     if crit is None:
         res["notes"].append(f"same-code test not available below {min(map(int, cal['critical']['max_z']))} replicas")
 
@@ -262,7 +279,7 @@ def report(S):
         verdict = "not available" if c["rejected"] is None else "REJECTED by " + ", ".join(c["rejected"]) if c["rejected"] else "not rejected"
         L.append(f"  same-code test: {verdict}")
         if c["rejected"] is not None:
-            L.append("    value/limit: " + "  ".join(f"{t} {abs(v['value']):.3g}/{abs(v['critical']):.3g}" for t, v in c["tests"].items()))
+            L.append("    value/limit: " + "  ".join(f"{t} {abs(v['value']):.3g}/{abs(v['critical']):.3g}" for t, v in c["tests"].items() if v["critical"] is not None))
         L += [f"  note: {n}" for n in r["notes"]]
     L += ["", f"RESULT: {S['result']}  (exit code {EXIT[S['result']]})   total wall {S['wall_seconds']:.0f} s"]
     if S["result"] == "INCONCLUSIVE":
@@ -277,6 +294,7 @@ def main():
     ap.add_argument("--workers", type=int, default=os.cpu_count())
     ap.add_argument("--keep-going", action="store_true", help="run all cases even after a failure")
     ap.add_argument("--case", action="append", choices=ss.CASES, help="only this case (repeatable); can then end at best as INCOMPLETE")
+    ap.add_argument("--allow-lost", action="store_true", help="replicas whose weights ran away are left out and counted, see above")
     ap.add_argument("--dsmc", action="store_true", help="also show the distance from plain DSMC, beside the final code's")
     ap.add_argument("--seed", type=int, default=SEED0, help=f"first seed (default {SEED0}); change it to repeat with fresh random numbers")
     ap.add_argument("--replicas", type=int, help="override, all cases (even number)")

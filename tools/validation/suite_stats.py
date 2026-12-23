@@ -142,6 +142,25 @@ def same_code_stats(ref, halves, rel_samples):
             "_rms": rms.tolist(), "_noise_ratio": np.sqrt(ratio2).tolist(), "_where": (int(k[0]), int(k[1]))}
 
 
+def fisher(a, m, b, n):
+    """two-sided p-value for a of m against b of n"""
+    log = lambda N, k: math.lgamma(N + 1) - math.lgamma(k + 1) - math.lgamma(N - k + 1)
+    p = [math.exp(log(m, k) + log(n, a + b - k) - log(m + n, a + b)) for k in range(max(0, a + b - n), min(m, a + b) + 1)]
+    p0 = p[a - max(0, a + b - n)]
+    return min(1.0, sum(x for x in p if x <= p0 * (1 + 1e-9)))
+
+
+def replicas_left(path, replicas, samples):
+    """How many replicas the output is an average over, if the code left out those whose weights ran away: from the column "samples"."""
+    try:
+        with open(path, newline="") as fh:
+            s = {float(r["samples"]) for r in csv.DictReader(fh)}
+    except (OSError, KeyError, TypeError, ValueError):
+        return replicas                     # read_strict says what is wrong
+    n = s.pop() / samples if len(s) == 1 else 0
+    return int(n) if n == int(n) and 2 <= n <= replicas else replicas
+
+
 def critical(cal, replicas):
     """Critical value of each test for this many replicas; None if there are too few to calibrate.
     Values are tabulated at a few replica counts and the next lower one is used. Critical values

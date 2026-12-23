@@ -155,14 +155,6 @@ def compare(old, new, cells, splits, seed=12345):
     return {k: (count[k] + 1) / (done + 1) for k in s0}, s0, noise[0], sd, int((M[0] == 0).sum())
 
 
-def fisher(a, m, b, n):
-    """two-sided p-value for a of m against b of n"""
-    log = lambda N, k: math.lgamma(N + 1) - math.lgamma(k + 1) - math.lgamma(N - k + 1)
-    p = [math.exp(log(m, k) + log(n, a + b - k) - log(m + n, a + b)) for k in range(max(0, a + b - n), min(m, a + b) + 1)]
-    p0 = p[a - max(0, a + b - n)]
-    return min(1.0, sum(x for x in p if x <= p0 * (1 + 1e-9)))
-
-
 def test(names, code, seed, factor, workers, splits):
     different = 0
     out = RUNS / "test"; out.mkdir(parents=True, exist_ok=True)
@@ -195,7 +187,7 @@ def test(names, code, seed, factor, workers, splits):
         pv, s0, noise, sd, rows = compare(old, new, p["cells"], splits)
         mass = float(np.abs(new[:, :, 0].reshape(n, snaps, -1).mean(2) / eq[0]).max())
         if lost or lost_old:
-            pv["lost"] = fisher(lost_old, asked_old, lost, asked)
+            pv["lost"] = ss.fisher(lost_old, asked_old, lost, asked)
         bad = len(pv) * min(pv.values()) < ALPHA or mass > ss.MASS_TOL
         different += bad
         print(f"{name}: {f['description']}. {'DIFFERENT' if bad else 'no difference'}\n    {len(old)} original and {n} new replicas x {f['samples']} samples; new code {time.time() - t0:.0f} s; mass error {mass:.0e}")

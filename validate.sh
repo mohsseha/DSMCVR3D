@@ -26,10 +26,10 @@ step "original against fast code, $settings random settings" 0 python3 fastjava/
 [ $level = extensive ] && step "rules broken on purpose are noticed" 0 python3 fastjava/tools/break_rules.py
 [ $level = extensive ] && step "original code, long replays" 0 python3 fastjava/tools/replay_old_code.py
 if [ $level = quick ]; then
-  step "four reference cases, short" "0 2" python3 tools/validation/run_suite.py quick --keep-going --code fastjava/run-case --seed $((200000000 + seed * 1000000)) --out "$out/suite"
+  step "four reference cases, short" "0 2" python3 tools/validation/run_suite.py quick --keep-going --allow-lost --code fastjava/run-case --seed $((200000000 + seed * 1000000)) --out "$out/suite"
 else
   step "new flows, averages" 0 python3 tools/validation/new_flows.py test --seed $((800000000 + seed * 1000000))
-  step "four reference cases, full" 0 python3 tools/validation/run_suite.py full --keep-going --code fastjava/run-case --seed $((200000000 + seed * 1000000)) --out "$out/suite"
+  step "four reference cases, full" 0 python3 tools/validation/run_suite.py full --keep-going --allow-lost --code fastjava/run-case --seed $((200000000 + seed * 1000000)) --out "$out/suite"
 fi
 [ $bad = 0 ] && echo "nothing wrong found; logs in $out" || echo "SOMETHING FAILED; logs in $out"
 exit $bad
