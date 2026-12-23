@@ -15,9 +15,9 @@ case $level in quick) settings=20 sec=3;; full) settings=60 sec=5;; extensive) s
 out=runs/validate/$(date +%Y-%m-%d_%H%M%S)_$level; mkdir -p "$out"
 step() {   # step <name> <exit codes that are good> <command ...>
   name=$1; good=$2; shift 2
-  printf '%-52s' "$name"
+  printf '%-52s' "$name"; t0=$(date +%s)
   "$@" > "$out/$(echo "$name" | tr ' ,' '__').log" 2>&1; code=$?
-  case " $good " in *" $code "*) echo ok;; *) echo "FAILED (exit $code), see $out"; bad=1;; esac
+  case " $good " in *" $code "*) echo "ok, $(( ($(date +%s) - t0 + 30) / 60 )) min";; *) echo "FAILED (exit $code), see $out"; bad=1;; esac
 }
 step "build" 0 fastjava/build.sh
 step "exact tests, step by step" 0 fastjava/test.sh
