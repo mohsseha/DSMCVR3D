@@ -65,7 +65,9 @@ Check it yourself (also needs Python 3 with numpy):
 
 - **The method has a bias** that shrinks with more particles per cell. With 100 particles per cell at Kn 1 the temperature change is 8% off
   plain DSMC. Version 21 reproduces that on purpose.
-- With about 100 particles per cell or fewer, or only 1 or 2 neighbours, weights can now and then grow without limit. Both versions then stop.
+- Weights can now and then grow without limit, and the run then stops, in both versions. It happens with few particles per cell (about 100), with 1 or 2
+  neighbours, and in strong flows: at Kn 0.5 with walls at 0.3 of the most probable speed, 2% of the runs with 400 particles per cell and 10 neighbours,
+  1 in 480 with 1,000 and 20.
 - Close to Kn 0.1 with fast walls, plain DSMC needs less computing for the same error. The advantage grows as the flow gets weaker.
 - `--precision single` is up to 40% faster, but an approximation and less tested.
 - One line of the original is corrected in all comparisons: it divided two integers when averaging the velocity, which made it
