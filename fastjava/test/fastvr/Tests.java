@@ -196,7 +196,7 @@ public final class Tests {
 				eC=Math.max(eC,Math.max(rel(d.cx(j),p[1]/v0,1),Math.max(rel(d.cy(j),p[2]/v0,1),rel(d.cz(j),p[3]/v0,1))));
 				// relative, but a weight that a rejection has brought close to 0 only has the absolute accuracy of the terms it comes from
 				// diverging weights: the old code gets w = 0/0 and dies; the fast one never forms that quotient and stops a little later
-				if (vr&&Double.isNaN(p[4])&&!Double.isNaN(d.w(j))) throw Replica.diverged("the old rules get w = NaN in step "+(t+1));
+				if (vr&&Double.isNaN(p[4])) throw Replica.diverged((Double.isNaN(d.w(j))?"both codes":"the old rules")+" get w = NaN in step "+(t+1));
 				if (vr) eW=Math.max(eW,rel(d.w(j),p[4],Math.max(0.01,Math.abs(p[4]))));
 				if (follow) {p[0]=(d.y(j)-Replica.SHIFT)*L;p[1]=d.cx(j)*v0;p[2]=d.cy(j)*v0;p[3]=d.cz(j)*v0;p[4]=d.w(j);}
 			}

@@ -55,8 +55,8 @@ FLOWS = {
     "open_question": flow("reference case Kn 1 with 1,600 particles per cell", "steady", 1.0, 24, 1600, 1 / 24, 288, 19199,
                           wall=0.08475763099999999, start=800),
     # added later; at the end, because the seeds go by position
-    "strong": flow("fast walls at 270 and 330 K, Kn 0.5: far from equilibrium for this method", "steady", 0.5, 16, 400, 0.1, 160, 9599,
-                   wall=0.3, dT=30.0, start=400),
+    "strong": flow("fast walls at 270 and 330 K, Kn 0.5: far from equilibrium for this method", "steady", 0.5, 16, 1000, 0.1, 160, 4799,
+                   wall=0.3, dT=30.0, nb=20, start=400),
     "free": flow("nearly free flight, Kn 20, moving and heated walls", "steady", 20.0, 8, 400, 0.01, 160, 19999, wall=0.1, dT=10.0, start=4000),
     "heat_startup": flow("walls jump to 280 and 320 K at time 0, Kn 0.3, resolved in time", "transient", 0.3, 20, 800, 0.1, 200, 40, dT=20.0,
                          snapshots=25, steps=26),
