@@ -46,6 +46,9 @@ def build():
 
 def input_txt(p, steps, ensembles, seed):
     steady = steps is not None
+    # the original knows only T0 + dT above and T0 - dT below
+    if abs(p["wall_temperature_top_K"] + p["wall_temperature_bottom_K"] - 2 * p["reference_temperature_K"]) > 1e-9:
+        raise ValueError("the original code needs wall temperatures symmetric about the reference temperature")
     kv = {
         "totalSteps": steps if steady else p["total_steps"],
         "pkPerCell": p["particles_per_cell"],

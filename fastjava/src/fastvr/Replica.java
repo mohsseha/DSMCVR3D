@@ -20,7 +20,7 @@ abstract class Replica {
 	static final int SHIFT=16;
 	/** sums kept per cell: of d, d cx, d cy, d cz, d c^2, d cy^2, d cx cy, d cy c^2, with d=1-w (variance-reduced) or d=1 (plain) */
 	static final int M=8;
-	/** height of a slot whose particle has been taken out: it "flies" to cell K+2, whose contents are ignored */
+	/** height of a slot whose particle has been taken out: it "flies" to cell K+2, whose contents are ignored (only the ordered engine does that) */
 	static final float NOWHERE=1.5f;
 
 	final boolean vr;
@@ -29,7 +29,7 @@ abstract class Replica {
 	final double dt,eps,candFactor,wallSpeed,thTop,thBot;
 	Rng rng;
 	int[] end,end2;
-	/** destination cell of a particle at height y is cellAt[(int)y]; K = bottom wall, K+1 = top wall, K+2 = nowhere */
+	/** destination cell of a particle at height y is cellAt[(int)y]; K = bottom wall, K+1 = top wall, K+2 = nowhere. Heights reach SHIFT cells beyond the walls */
 	final int[] cellAt;
 	/** bound on (weight x relative speed) and fraction of a candidate carried over, per cell. Both survive a restart from equilibrium, as in the old code */
 	final double[] mx,carry;
@@ -51,10 +51,16 @@ abstract class Replica {
 	Replica(CaseFile c,boolean vr) {
 		this.vr=vr;K=c.cells;N0=c.perCell;
 		dt=c.dt();eps=c.eps();candFactor=c.candidateFactor();wallSpeed=c.wall;thTop=c.tTop/c.tRef;thBot=c.tBot/c.tRef;
+		// The fastest particles there are, 5.5 times the most probable speed, must stay within the SHIFT cells beyond a wall
+		final double far=5.5*dt*Math.sqrt(Math.max(1,Math.max(thTop,thBot)));
+		if (far>SHIFT-1) throw new IllegalArgumentException(String.format(java.util.Locale.ROOT,"the time step is too long for these cells: the most probable speed covers %.1f cell heights in a step. Use a shorter step or fewer cells",dt));
 		cap=4*(int)(0.275*N0+3*Math.sqrt(N0)+8);
+		// the loops in Passes* mask their indices with 24 bits
+		if ((K+3)*(double)cap+8>1<<24) throw new IllegalArgumentException("too many particles for one replica: "+K+" cells of "+N0+". The limit is about 14 million");
 		end=new int[K+3];end2=new int[K+3];
 		cellAt=new int[K+2*SHIFT];
-		for (int i=0;i<cellAt.length;i++) cellAt[i]=i==(int)NOWHERE?K+2:i<SHIFT?K:i<SHIFT+K?i-SHIFT:K+1;
+		final boolean ordered=vr&&engine(c).equals("ordered");
+		for (int i=0;i<cellAt.length;i++) cellAt[i]=ordered&&i==(int)NOWHERE?K+2:i<SHIFT?K:i<SHIFT+K?i-SHIFT:K+1;
 		mx=new double[K];carry=new double[K];
 		arrival=new int[2*cap];
 	}
@@ -111,6 +117,7 @@ abstract class Replica {
 		for (int b=0;b<K+2;b++) if (e[b]>start(b)+cap-4) throw new IllegalStateException("cell "+b+" received "+(e[b]-start(b))+" particles, room for "+(cap-4));
 	}
 	/** Averages over few particles let large weights grow without limit now and then. The old code then stops with "w is NaN". */
-	static IllegalStateException diverged(String where) {return new IllegalStateException("the weights have diverged: "+where+". More particles or neighbours make this rarer");}
+	static final class Diverged extends IllegalStateException {Diverged(String s) {super(s);}}
+	static Diverged diverged(String where) {return new Diverged("the weights have diverged: "+where+". More particles or neighbours make this rarer");}
 	final void checkWeights(double sum) {if (!(Math.abs(sum)<=Double.MAX_VALUE)) throw diverged("their sum is "+sum);}
 }

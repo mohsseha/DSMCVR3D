@@ -10,10 +10,22 @@ import static edu.mit.husain.DSMCVR3D.OldProbe.*;
  * gives OldRules the random numbers it drew, in the same order, and compares all particles after every step. OldRules then
  * takes over the state of the real one, so that every step is checked by itself: with few neighbours the method amplifies
  * rounding errors of the weights exponentially (LOG.md 30).
- * Usage: ReplayOld case.json input.txt steps; see tools/replay_old_code.py
+ * Usage: ReplayOld case.json input.txt steps; see tools/replay_old_code.py. Exit code 0: same; 1: different; 5: the real code
+ * stopped with "w is NaN" (diverged weights), and all steps before that were the same.
  */
 public class ReplayOld {
+	/** largest differences so far; step the real code is in, 0 while it is not running */
+	static double eW,eC,eY,eM;static volatile int inStep;static boolean diverged;
+	static boolean same() {return eC<=1e-12&&eY<=1e-12&&eW<=1e-7&&eM<=1e-5;}          // false for NaN
+
 	public static void main(String[] a) throws Exception {
+		// the real code ends the program itself when its weights have diverged
+		Runtime.getRuntime().addShutdownHook(new Thread(()->{
+			if (inStep==0) return;
+			System.out.printf(Locale.ROOT,"  the old code stopped in step %d. Largest differences in the steps before: velocity %.1e, position %.1e, weight %.1e, MX and carry-over %.1e%n",inStep,eC,eY,eW,eM);
+			System.out.println(same()?"  same until then":"FAILED");System.out.flush();
+			Runtime.getRuntime().halt(same()?5:1);
+		}));
 		CaseFile c=new CaseFile(Path.of(a[0]));int steps=Integer.parseInt(a[2]);
 		OldProbe p=new OldProbe(a[1]);Recorder r=p.draws;
 		OldRules o=new OldRules(c,p.par.regularDSMC);
@@ -31,9 +43,9 @@ public class ReplayOld {
 			public double[] direction(int i) {double x=1-2*next(DOUBLE,0),s=Math.sqrt(1-x*x),f=2*Math.PI*next(DOUBLE,0);return new double[]{x,s*Math.cos(f),s*Math.sin(f)};}
 			public double[] wall(int w,int i) {double g=next(GAUSSIAN,0),h=next(GAUSSIAN,0);return new double[]{g,h,Math.sqrt(-1*Math.log(1-next(DOUBLE,0)))};}
 		};
-		long collisions=0,hits=0,grew=0,draws=0;double eW=0,eC=0,eY=0,eM=0;double[] mx=o.MX.clone();
+		long collisions=0,hits=0,grew=0,draws=0;double[] mx=o.MX.clone();
 		for (int t=1;t<=steps;t++) {
-			p.step();
+			inStep=t;p.step();inStep=0;
 			at[0]=0;
 			List<double[]> top=new ArrayList<>(),bottom=new ArrayList<>();
 			for (double[] q:o.pk) if (q[2]>0) {if (o.dt>(o.Ly-q[0])/q[2]) top.add(q);} else if (o.dt>-q[0]/q[2]) bottom.add(q);
@@ -53,7 +65,11 @@ public class ReplayOld {
 				double[] q=o.pk.get(i);
 				eY=Math.max(eY,Math.abs(q[0]-p.gas.y[i])/o.dy);
 				eC=Math.max(eC,Math.max(Math.abs(q[1]-p.gas.Cx[i]),Math.max(Math.abs(q[2]-p.gas.Cy[i]),Math.abs(q[3]-p.gas.Cz[i])))/o.mpvRef);
-				if (!o.regular) eW=Math.max(eW,Math.abs(q[4]/p.gas.w[i]-1));
+				if (!o.regular) {
+					final double w=p.gas.w[i];
+					if (!Double.isFinite(w)) {diverged=true;if (Double.compare(q[4],w)!=0) eW=Double.NaN;}      // the real code stops one step later
+					else if (q[4]!=w) eW=Math.max(eW,Math.abs(q[4]/w-1));                  // equal zeros happen when weights diverge
+				}
 				q[0]=p.gas.y[i];q[1]=p.gas.Cx[i];q[2]=p.gas.Cy[i];q[3]=p.gas.Cz[i];q[4]=p.gas.w[i];
 			}
 			for (int k=0;k<o.cells;k++) {o.MX[k]=mx[k]=p.mx(k);o.carryOver[k]=p.carryOver(k);}
@@ -62,7 +78,8 @@ public class ReplayOld {
 				System.out.flush();
 			}
 		}
-		if (eC>1e-12||eY>1e-12||eW>1e-7||eM>1e-5) {System.out.println("FAILED");System.exit(1);}
-		System.out.println("  same");
+		if (!same()) {System.out.println("FAILED");System.exit(1);}
+		System.out.println(diverged?"  same, weights diverged in the last step":"  same");
+		if (diverged) Runtime.getRuntime().halt(5);
 	}
 }

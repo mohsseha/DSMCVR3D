@@ -30,7 +30,13 @@ public final class RunCase {
 		}
 		if (files.size()!=2||!(mode.equals("vr")||mode.equals("dsmc"))||!(precision.equals("double")||precision.equals("single"))) fail("usage: "+USAGE);
 		if (replicas<2||samples<1||workers<1) fail("needs --replicas of at least 2, --samples and --workers of at least 1");
-		CaseFile c=new CaseFile(Path.of(files.get(0)));
+		CaseFile c=null;
+		try {
+			c=new CaseFile(Path.of(files.get(0)));
+			if (c.steady) Math.addExact(c.samplingStart+1,samples);
+			writable(Path.of(files.get(1)));if (each!=null) writable(Path.of(each));
+		} catch (NoSuchFileException e) {fail("no such file or folder: "+e.getMessage());
+		} catch (IOException|IllegalArgumentException|ArithmeticException|StringIndexOutOfBoundsException e) {fail(files.get(0)+": "+e.getMessage());}
 		long t0=System.nanoTime();
 		double[][][] all=run(c,mode.equals("vr"),precision.equals("single"),seed,replicas,samples,workers);
 		write(Path.of(files.get(1)),c,all,(long)replicas*samples);
@@ -40,6 +46,12 @@ public final class RunCase {
 		System.out.printf("%s %s %s: %d replicas, %d threads, %.1f s, %.3g particle steps/s%n",c.name,mode,precision,replicas,workers,wall,steps*c.cells*c.perCell/wall);
 	}
 	private static void fail(String s) {System.err.println(s);System.exit(4);}
+	/** find out before the run, not after it, that the result cannot be written */
+	private static void writable(Path f) throws IOException {
+		final boolean there=Files.exists(f);
+		Files.newOutputStream(f,StandardOpenOption.CREATE,StandardOpenOption.APPEND).close();
+		if (!there) Files.delete(f);
+	}
 
 	/** result[replica][row][quantity]; row = snapshot x cells + cell */
 	static double[][][] run(CaseFile c,boolean vr,boolean single,long seed,int replicas,int samples,int workers) throws InterruptedException {
@@ -58,7 +70,10 @@ public final class RunCase {
 			pool[t].start();
 		}
 		for (Thread t:pool) t.join();
-		if (error[0]!=null) {error[0].printStackTrace();System.exit(4);}
+		if (error[0]!=null) {
+			if (error[0].getCause() instanceof IllegalArgumentException e) System.err.println(e.getMessage()); else error[0].printStackTrace();
+			System.exit(4);
+		}
 		return all;
 	}
 

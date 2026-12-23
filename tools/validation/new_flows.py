@@ -3,7 +3,8 @@
 
   new_flows.py original [--workers W] [FLOW ...]         runs the ORIGINAL code (hours; stops and resumes) and stores its
                                                          replicas in new_flows/<flow>.npz
-  new_flows.py test [--code CMD] [--seed S] [FLOW ...]   runs the code under test and compares
+  new_flows.py test [--code CMD] [--seed S] [FLOW ...]   runs the code under test and compares (default: all but open_question,
+                                                         which takes long)
 
 THE TEST. Null hypothesis: the replicas of both codes come from the same distribution. Then it does not matter which
 code a replica came from, so the labels are shuffled many times and the real split must not stand out. This needs no
@@ -53,6 +54,12 @@ FLOWS = {
     # The one open question of the development (LOG.md 23): temperature 0.45 +- 0.15% lower than the original at 1,600 particles per cell.
     "open_question": flow("reference case Kn 1 with 1,600 particles per cell", "steady", 1.0, 24, 1600, 1 / 24, 288, 19199,
                           wall=0.08475763099999999, start=800),
+    # added later; at the end, because the seeds go by position
+    "strong": flow("fast walls at 270 and 330 K, Kn 0.5: far from equilibrium for this method", "steady", 0.5, 16, 400, 0.1, 160, 9599,
+                   wall=0.3, dT=30.0, start=400),
+    "free": flow("nearly free flight, Kn 20, moving and heated walls", "steady", 20.0, 8, 400, 0.01, 160, 19999, wall=0.1, dT=10.0, start=4000),
+    "heat_startup": flow("walls jump to 280 and 320 K at time 0, Kn 0.3, resolved in time", "transient", 0.3, 20, 800, 0.1, 200, 40, dT=20.0,
+                         snapshots=25, steps=26),
 }
 SEED = {name: 7_000_000 + 10_000 * i for i, name in enumerate(FLOWS)}
 
@@ -132,6 +139,8 @@ def test(names, code, seed, factor, workers, splits):
     summary = []
     for name in names:
         f, c = FLOWS[name], case_file(name)
+        if not (STORE / f"{name}.npz").exists():
+            print(f"{name}: no stored replicas of the original code; run: new_flows.py original {name}", file=sys.stderr); sys.exit(4)
         z = np.load(STORE / f"{name}.npz")
         if str(z["parameters"]) != json.dumps(f["parameters"], sort_keys=True) or int(z["samples"]) != f["samples"]:
             print(f"{name}: the stored replicas were made with other settings", file=sys.stderr); sys.exit(4)
@@ -185,4 +194,4 @@ if __name__ == "__main__":
     if a.what == "original":
         original(a.flows or list(FLOWS), a.workers)
     else:
-        test(a.flows or [x for x in FLOWS if (STORE / f"{x}.npz").exists()], a.code, a.seed, a.factor, a.workers, a.splits)
+        test(a.flows or [x for x in FLOWS if x != "open_question"], a.code, a.seed, a.factor, a.workers, a.splits)

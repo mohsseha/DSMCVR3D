@@ -17,12 +17,25 @@ public final class CaseFile {
 	@SuppressWarnings("unchecked")
 	public CaseFile(Path file) throws IOException {
 		Map<String,Object> top=(Map<String,Object>)new Json(Files.readString(file)).value(),p=(Map<String,Object>)top.get("parameters");
-		name=(String)top.get("name");steady=top.get("kind").equals("steady");
-		cells=(int)num(p,"cells");perCell=(int)num(p,"particles_per_cell");neighbours=(int)num(p,"neighbours_per_kernel");
-		totalSteps=(int)num(p,"total_steps");snapshots=(int)num(p,"transient_snapshots");samplingStart=(int)num(p,"steady_sampling_starts_at_step");
+		if (p==null) throw bad("\"parameters\" is missing");
+		name=(String)top.get("name");
+		if (!"steady".equals(top.get("kind"))&&!"transient".equals(top.get("kind"))) throw bad("\"kind\" must be \"steady\" or \"transient\", not "+top.get("kind"));
+		steady=top.get("kind").equals("steady");
+		// at least 20 particles per cell, as the old code demands
+		cells=whole(p,"cells",1);perCell=whole(p,"particles_per_cell",20);neighbours=whole(p,"neighbours_per_kernel",1);
+		totalSteps=whole(p,"total_steps",steady?0:1);snapshots=whole(p,"transient_snapshots",steady?0:1);samplingStart=whole(p,"steady_sampling_starts_at_step",steady?0:-1);
+		if (!steady&&snapshots>totalSteps) throw bad("\"transient_snapshots\" is larger than \"total_steps\"");
 		kn=num(p,"knudsen");relDt=num(p,"time_step_over_mean_collision_time");wall=num(p,"wall_speed_over_most_probable_speed");
 		tTop=num(p,"wall_temperature_top_K");tBot=num(p,"wall_temperature_bottom_K");tRef=num(p,"reference_temperature_K");
 		n0=num(p,"reference_number_density_per_m3");mass=num(p,"molecular_mass_kg");
+		for (String k:new String[]{"knudsen","time_step_over_mean_collision_time","wall_temperature_top_K","wall_temperature_bottom_K","reference_temperature_K","reference_number_density_per_m3","molecular_mass_kg"})
+			if (!(num(p,k)>0)) throw bad("\""+k+"\" must be positive");
+	}
+	private static IllegalArgumentException bad(String s) {return new IllegalArgumentException("case file: "+s);}
+	private static int whole(Map<String,Object> m,String k,int least) {
+		final double d=num(m,k);
+		if (d!=(int)d||d<least) throw bad("\""+k+"\" must be a whole number of at least "+least);
+		return (int)d;
 	}
 	/** the same flow as a transient of the given length */
 	CaseFile(CaseFile c,int totalSteps,int snapshots) {
@@ -30,7 +43,7 @@ public final class CaseFile {
 		kn=c.kn;relDt=c.relDt;wall=c.wall;tTop=c.tTop;tBot=c.tBot;tRef=c.tRef;n0=c.n0;mass=c.mass;
 	}
 	private static double num(Map<String,Object> m,String k) {
-		if (!(m.get(k) instanceof Double d)) throw new IllegalArgumentException("case file: \""+k+"\" is missing or not a number");
+		if (!(m.get(k) instanceof Double d)||d.isNaN()||d.isInfinite()) throw bad("\""+k+"\" is missing or not a number");
 		return d;
 	}
 

@@ -12,7 +12,8 @@ Two links are checked for each, every particle after every step:
 So original = fast up to rounding, for equal random numbers. (It cannot see a bad random generator: test.sh and
 run_suite.py do that.) T sets the length: about T seconds of the original code per setting, at least 5 steps.
 With few particles and few neighbours the weights can grow without limit, a property of the method. The original then stops with
-"w is NaN" or goes on with a negative density; the fast code stops. That counts as "diverged", if all agreed until then.
+"w is NaN" or goes on with a negative density; the fast code stops. That counts as "diverged", but only if every step before
+was the same in both links.
 Time steps are kept below 1/5 of a flight across the channel: in longer ones a particle can hit both walls in one step, and
 then the two codes share out the weights at the walls differently (fastjava/README.md). Table: runs/fastjava/random/<S>.csv. Exit code 0: nothing failed."""
 import argparse, csv, math, random, re, subprocess, sys
@@ -68,10 +69,16 @@ def one(i):
     m = re.findall(r"(\d+) collisions, .*velocity (\S+), position (\S+), weight (\S+), MX and carry-over (\S+)", r.stdout)
     if m:
         row.update(zip(("collisions", "original_velocity", "original_position", "original_weight", "original_mx"), m[-1]))
+    if r.returncode == 5 and "old code stopped" in r.stdout:
+        w = re.search(r"stopped in step (\d+)\..*velocity (\S+), position (\S+), weight (\S+), MX and carry-over (\S+)", r.stdout)
+        row.update(zip(("original_stopped_in_step", "original_velocity", "original_position", "original_weight", "original_mx"), w.groups()))
     if r.returncode:
-        row["result"] = "diverged" if "NaN" in text else "FAILED: original and rules"
         (out / f"{c['name']}.log").write_text(text)
+    if r.returncode not in (0, 5):                                      # 5: the original stopped with "w is NaN", the same until then
+        row["result"] = "FAILED: original and rules"
         return row
+    if r.returncode == 5:
+        row["result"] = "diverged"
     used = None
     for engine in engines:
         if isinstance(engine, float):
@@ -86,7 +93,7 @@ def one(i):
             if w:
                 row[key] = max(row.get(key, "0"), w.group(1), key=float)
         if q.returncode == 5:
-            row["result"] = "diverged, fast code (" + str(engine or "its choice") + ")"
+            row["result"] = "diverged, fast code (" + (used.group(1) if used else str(engine or "its choice")) + ")"
             (out / f"{c['name']}.log").write_text(q.stdout + q.stderr)
             break
         if q.returncode:
@@ -104,12 +111,13 @@ with ThreadPoolExecutor(a.workers) as ex:
         print(f"{row['setting']} {row['mode']:5s} Kn {row['kn']:<6.3g} {row['cells']:2d} x {row['particles_per_cell']:<4d} nb {row['neighbours']:<2d} dt {row['dt']:<8} wall {row['wall_speed']:<5} dT {row['dT']:<6.1f}"
               f" {row['steps']:5d} steps {row.get('collisions', '-'):>8s} coll. {row.get('engines', ''):13s} {row['result']}", flush=True)
 keys = list(dict.fromkeys(k for r in rows for k in r))
-with open(out / f"{a.seed}.csv", "w", newline="") as fh:
-    w = csv.DictWriter(fh, keys); w.writeheader(); w.writerows(rows)
+if a.only is None:
+    with open(out / f"{a.seed}.csv", "w", newline="") as fh:
+        w = csv.DictWriter(fh, keys); w.writeheader(); w.writerows(rows)
 n = lambda s: sum(r["result"].startswith(s) for r in rows)
-worst = lambda k: max((float(r[k]) for r in rows if k in r and r["result"] == "same"), default=0)
+worst = lambda k: max((float(r[k]) for r in rows if k in r), default=0)
 print(f"\n{len(rows)} settings: {n('same')} the same, {n('diverged')} diverged, {n('FAILED')} FAILED; "
       f"{sum(int(r.get('collisions', 0)) for r in rows):,} collisions compared")
-print(f"largest differences, original and rules: velocity {worst('original_velocity'):.0e}, weight {worst('original_weight'):.0e}; "
+print(f"largest differences, up to the last step before a divergence: original and rules: velocity {worst('original_velocity'):.0e}, weight {worst('original_weight'):.0e}; "
       f"rules and fast code: velocity {worst('fast_velocity'):.0e}, weight {worst('fast_weight'):.0e}")
 sys.exit(1 if n("FAILED") else 0)

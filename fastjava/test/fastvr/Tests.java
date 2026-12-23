@@ -94,6 +94,8 @@ public final class Tests {
 	/**
 	 * Whole steps of the two codes side by side, from the same particles with the same draws: sampling sums, output formulas,
 	 * collisions, MX and carry-over, then flight, walls. The old rules continue from their own state (or see follow).
+	 * In single precision a particle can end up on the other side of a cell boundary by rounding. The cells concerned are then left
+	 * out of the comparison of this step, and the old rules take over the state of the fast code.
 	 */
 	static void steps(String name,CaseFile c,boolean vr,int steps,double mxStart,double noise) {
 		if (vr&&!name.startsWith(Replica.engine(c))) System.setProperty("fastvr.engine",name.substring(0,name.indexOf(',')));
@@ -116,7 +118,7 @@ public final class Tests {
 			for (int i=s.start(k);i<s.end[k];i++) {double[] p={(d.y(i)-Replica.SHIFT)*L,d.cx(i)*v0,d.cy(i)*v0,d.cz(i)*v0,d.w(i)};l.add(p);o.pk.add(p);}
 			order.add(l);
 		}
-		double eC=0,eW=0,eY=0,eOut=0,eMx=0,eSum=0;int coll=0,grow=0,hits=0;
+		double eC=0,eW=0,eY=0,eOut=0,eMx=0,eSum=0;int coll=0,grow=0,hits=0,parted=0;long compared=0;
 		double[] mxBefore=s.mx.clone();
 		for (int t=0;t<steps;t++) {
 			List<List<double[]>> cells=o.sort();
@@ -155,19 +157,17 @@ public final class Tests {
 			List<List<double[]>> next=new ArrayList<>();
 			for (int k=0;k<s.K;k++) next.add(new ArrayList<>());
 			for (double[] p:o.pk) next.get((int)(p[0]/o.dy)).add(p);
-			boolean stop=false;
-			for (int k=0;k<s.K&&!stop;k++) {
+			boolean apart=false;
+			for (int k=0;k<s.K;k++) {
 				List<double[]> l=next.get(k);
 				final int lo=s.start(k),n=s.end[k]-lo;
 				if (n!=l.size()) {
-					// in single precision a particle can end up on the other side of a cell boundary by rounding; the codes then part
 					double near=1;
 					for (int i=lo;i<lo+n;i++) near=Math.min(near,Math.abs(d.y(i)-Math.rint(d.y(i))));
 					for (double[] p:l) near=Math.min(near,Math.abs(p[0]/L-Math.rint(p[0]/L)));
-					if (!single||near>3e-5) throw new AssertionError(name+": after step "+t+" cell "+k+" holds "+n+" particles, old rules "+l.size());
-					System.out.printf("     %s: comparison ends after step %d: a particle is %.0e from a cell boundary%n",name,t,near);
-					stop=true;
-					break;
+					if (!single||near>3e-5||Math.abs(n-l.size())>2) throw new AssertionError(name+": after step "+t+" cell "+k+" holds "+n+" particles, old rules "+l.size());
+					apart=true;parted++;next.set(k,null);
+					continue;
 				}
 				l.sort(Comparator.comparingDouble(p->p[3]));
 				Integer[] slots=new Integer[n];
@@ -188,25 +188,36 @@ public final class Tests {
 				}
 				next.set(k,new ArrayList<>(Arrays.asList(inSlot)));
 			}
-			if (stop) break;
 			order=next;
-			for (int k=0;k<s.K;k++) for (int i=0;i<order.get(k).size();i++) {
+			for (int k=0;k<s.K;k++) if (order.get(k)!=null) for (int i=0;i<order.get(k).size();i++) {
+				compared++;
 				double[] p=order.get(k).get(i);int j=s.start(k)+i;
 				eY=Math.max(eY,rel(d.y(j)-Replica.SHIFT,p[0]/L,1));
 				eC=Math.max(eC,Math.max(rel(d.cx(j),p[1]/v0,1),Math.max(rel(d.cy(j),p[2]/v0,1),rel(d.cz(j),p[3]/v0,1))));
 				// relative, but a weight that a rejection has brought close to 0 only has the absolute accuracy of the terms it comes from
+				// diverging weights: the old code gets w = 0/0 and dies; the fast one never forms that quotient and stops a little later
+				if (vr&&Double.isNaN(p[4])&&!Double.isNaN(d.w(j))) throw Replica.diverged("the old rules get w = NaN in step "+(t+1));
 				if (vr) eW=Math.max(eW,rel(d.w(j),p[4],Math.max(0.01,Math.abs(p[4]))));
 				if (follow) {p[0]=(d.y(j)-Replica.SHIFT)*L;p[1]=d.cx(j)*v0;p[2]=d.cy(j)*v0;p[3]=d.cz(j)*v0;p[4]=d.w(j);}
 			}
 			done=t+1;soFarC=eC;soFarW=eW;
-			if (follow) {
+			if (apart) {
+				o.pk.clear();
+				for (int k=0;k<s.K;k++) {
+					List<double[]> l=new ArrayList<>();
+					for (int i=s.start(k);i<s.end[k];i++) {double[] p={(d.y(i)-Replica.SHIFT)*L,d.cx(i)*v0,d.cy(i)*v0,d.cz(i)*v0,d.w(i)};l.add(p);o.pk.add(p);}
+					order.set(k,l);
+				}
+			}
+			if (follow||apart) {
 				for (int k=0;k<s.K;k++) {o.MX[k]=s.mx[k]*v0;o.carryOver[k]=s.carry[k];}
 				o.SigmaWLastStep=s.sumW;
-				if ((t+1)%Math.max(1,steps/10)==0) System.out.printf("     step %d: %d collisions, %d wall hits, MX grew %d times; worst so far: velocity %.0e, position %.0e, weight %.0e%n",t+1,coll,hits,grow,eC,eY,eW);
+				if (follow&&(t+1)%Math.max(1,steps/10)==0) System.out.printf("     step %d: %d collisions, %d wall hits, MX grew %d times; worst so far: velocity %.0e, position %.0e, weight %.0e%n",t+1,coll,hits,grow,eC,eY,eW);
 			}
 		}
 		System.clearProperty("fastvr.engine");
-		System.out.println("     "+name+": "+steps+" steps, "+coll+" collisions, "+hits+" wall hits, MX grew "+grow+" times");
+		System.out.println("     "+name+": "+steps+" steps, "+coll+" collisions, "+hits+" wall hits, MX grew "+grow+" times"+(parted>0?"; "+parted+" of "+steps*s.K+" cells left out":""));
+		check(name+": share of the particles not compared",1-compared/((double)steps*s.K*s.N0),single?0.5:0);
 		check(name+": velocities",eC,single?3e-6:1e-11);
 		// The time left after a wall hit is (distance beyond the wall)/(normal speed): a slow particle amplifies the rounding of y.
 		check(name+": positions",eY,single?1e-2:1e-8);
@@ -275,6 +286,48 @@ public final class Tests {
 		check("directions: 13 moments against theory, in standard errors",worst,4.5);
 	}
 
+	/** particles that fly far beyond a wall in one step, to any height there is room for, must all come back */
+	static void longFlights(String name,CaseFile c,boolean vr) {
+		if (vr) System.setProperty("fastvr.engine",name);
+		if (single) name="single: "+name;
+		final Replica s=Replica.create(c,vr,single);
+		s.newReplica(new Rng(3));s.begin();
+		for (int j=0;j<2*Replica.SHIFT-1;j++) {
+			final int i=s.start(0)+j;                      // to 0.5, 1, 1.5 ... cells from the lowest height there is
+			final double v=(0.5*(j+1)-data(s).y(i))/s.dt;
+			if (s instanceof Sim q) q.cy[i]=v; else if (s instanceof SimF q) q.cy[i]=(float)v; else if (s instanceof PlainSim q) q.R[4*i+1]=v; else ((PlainSimF)s).R[4*i+1]=(float)v;
+		}
+		double[] sums=new double[s.K*Replica.M];
+		int n=0;
+		s.step(sums,0,false);
+		for (int k=0;k<s.K;k++) n+=s.end[k]-s.start(k);
+		System.clearProperty("fastvr.engine");
+		check(name+": particles lost in flights of up to 15 cells",s.K*s.N0-n,0);
+	}
+	/** case files that must be refused */
+	static void refusals() {
+		String[][] bad={{"\"steady\"","\"Steady\""},{"\"knudsen\":1.0","\"knudsen\":0"},{"\"knudsen\":1.0","\"knudsen\":-1"},{"\"knudsen\":1.0","\"kn\":1"},{"\"cells\":24","\"cells\":24.9"},{"\"cells\":24","\"cells\":0"},
+			{"\"cells\":24","\"cells\":240"},{"cell\":100","cell\":19"},{"cell\":100","cell\":1000000"},{"kernel\":10","kernel\":0"},{"step\":0","step\":-1"},{"mass_kg\":5e-26","mass_kg\":-5e-26"},
+			{"bottom_K\":290.0","bottom_K\":0"},{"\"steady\"","\"transient\",\"x\":1"},{"collision_time\":0.04","collision_time\":\"0.04\""}};
+		int accepted=0;
+		for (String[] b:bad) {
+			String good="{\"name\":\"test\",\"kind\":\"steady\",\"parameters\":{\"knudsen\":1.0,\"cells\":24,\"particles_per_cell\":100,\"neighbours_per_kernel\":10,\"time_step_over_mean_collision_time\":0.04,"
+				+"\"wall_speed_over_most_probable_speed\":0.1,\"wall_temperature_top_K\":310.0,\"wall_temperature_bottom_K\":290.0,\"reference_temperature_K\":300.0,\"reference_number_density_per_m3\":1.4e17,"
+				+"\"molecular_mass_kg\":5e-26,\"total_steps\":10,\"transient_snapshots\":11,\"steady_sampling_starts_at_step\":0}}";
+			try {
+				Path f=Files.createTempFile("case",".json");
+				Files.writeString(f,good);Replica.create(new CaseFile(f),true,false);           // the good one is accepted
+				if (!good.contains(b[0])) throw new AssertionError(b[0]);
+				Files.writeString(f,good.replace(b[0],b[1]));
+				CaseFile c=new CaseFile(f);Files.delete(f);
+				Replica.create(c,true,false);
+				accepted++;System.out.println("     accepted: "+b[1]);
+			} catch (IllegalArgumentException e) {
+			} catch (java.io.IOException e) {throw new java.io.UncheckedIOException(e);}
+		}
+		check("wrong case files accepted, of "+bad.length,accepted,0);
+	}
+
 	/** replica i must depend on seed + i only: not on the number of threads, nor on what its thread computed before */
 	static void reproducible(String name,CaseFile c,boolean vr,int samples) throws Exception {
 		if (single) name="single: "+name;
@@ -331,7 +384,7 @@ public final class Tests {
 			follow=true;
 			String engine=a.length>3?a[3]:Replica.engine(c);
 			try {steps(engine+", "+c.name+", "+c.perCell+" per cell, "+c.neighbours+" neighbours",c,!engine.equals("plain"),Integer.parseInt(a[2]),0,0);}
-			catch (IllegalStateException e) {              // Replica.diverged; exit code 5 if everything agreed until then
+			catch (Replica.Diverged e) {                   // exit code 5 if everything agreed until then
 				System.out.printf("     stopped after %d steps: %s. Worst difference until then: velocity %.0e, weight %.0e%n",done,e.getMessage(),soFarC,soFarW);
 				System.exit(soFarC<=1e-11&&soFarW<=1e-9?5:1);
 			}
@@ -356,12 +409,13 @@ public final class Tests {
 		check("exp, single precision, also far outside its range",worst,3e-7);
 		generator();
 		wallNumbers();
+		refusals();
 
 		for (int precision=0;precision<2;precision++) {
 			single=precision==1;
 			steps("plain, 100 per cell",make(1,24,100,1/24.,0.085,10),false,40,0,0);
 			steps("plain, 3000 per cell",make(0.1,4,3000,0.5,0.15,10),false,5,0,0);
-			steps("plain, 3000 per cell, MX growing",make(0.1,4,3000,0.5,0.15,10),false,single?2:5,2.5,0);
+			steps("plain, 3000 per cell, MX growing",make(0.1,4,3000,0.5,0.15,10),false,5,2.5,0);
 			steps("scan, 100 per cell",make(1,24,100,1/24.,0.085,10),true,40,0,0.05);
 			// a small MX makes p=v/MX come close to 1, and 1/(1-p) amplifies rounding, too much for single precision
 			steps("scan, 100 per cell, large steps, MX growing",make(0.1,10,100,0.5,0.15,10),true,single?3:10,single?5:2.5,single?0.02:0.2);
@@ -389,6 +443,8 @@ public final class Tests {
 			for (int n:new int[]{100,160,250}) steps("plain, few candidates, "+n+" per cell",make(4,30,n,0.01,0.1,20),false,single?20:60,2.2,0);
 			steps("ordered, Kn 10",make(10,10,3000,0.01,0.15,0),true,6,0,0.05);
 			steps("ordered, Kn 10, walls at different temperatures, MX growing",make(10,10,1000,0.02,0.15,10),true,6,single?5:3,single?0.02:0.2);
+			longFlights("plain",make(10,25,200,0.01,0.1,10),false);
+			for (String engine:new String[]{"scan","grid"}) longFlights(engine,make(10,25,200,0.01,0.1,10),true);
 			reproducible("plain",make(1,24,100,1/24.,0.085,10),false,200);
 			reproducible("scan",make(1,24,100,1/24.,0.085,10),true,200);
 			reproducible("ordered",make(10,10,3000,0.01,0.15,10),true,30);

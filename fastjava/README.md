@@ -27,7 +27,9 @@ Full comparison, conditions and open points: RESULTS.md.
   `steady_sampling_starts_at_step`. Transient: N ensembles per replica. Error bars come from the scatter of the replicas.
 - Replica i uses the random stream of seed S+i; the result does not depend on W (tested).
 - `--each FILE` also writes the result of every single replica.
-- It stops with an error, never silently, if a cell gets more particles than it has room for (time steps of several cell heights),
+- Refused at the start: time steps in which the most probable speed covers more than 2.7 cell heights, fewer than 20 particles per
+  cell (as in the original), more than about 14 million particles in a replica, and case files with impossible numbers.
+- It stops with an error, never silently, if a cell gets more particles than it has room for,
   if the weights diverge (seen with 1 and 2 neighbours per ball, and once in about 150 replicas at Kn 1 in single precision; the old
   code dies in the same way, with "w is NaN"), or above some 45,000 particles per cell. The message names the seed of the lost replica.
 
