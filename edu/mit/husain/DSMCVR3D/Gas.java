@@ -41,7 +41,7 @@ public class Gas implements Serializable {
 		bottomPks=new ArrayListInt(pars.pkPerCell);
 		
 		//make initial weight 
-		System.err.println("debug:Gas():Reminder we only fix initial conditions for domain wide not cell wide");//because sorting now is a pain due to my small brain;//TODO: delme jsut for debugging
+		System.err.println("debug:Gas():Reminder we only fix initial conditions for domain wide not cell wide");//just for debugging
 		double wSum=0;
 		for(int i=0;i<numPk;i++)wSum+=w[i];
 		final double a=((double)numPk)/wSum;//being paranoid with casting and ('s
@@ -57,7 +57,7 @@ public class Gas implements Serializable {
 			z[i] = params.Lz * nextDouble();
 		}
 		
-		//TODO: DELETE ALL OF THIS STUFF
+		//not used any more:
 		//			setupHomolleIC();
 		if (params.homolleIC)die(13323,"pelase kill me please .... ahhhwaaahhh");
 		

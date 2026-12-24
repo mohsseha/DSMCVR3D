@@ -87,7 +87,7 @@ public class Parameters implements Serializable {
 		else r.setSeed(tmp);
 	}
 
-	//these methods exist because the properties class is retarted 
+	//the Properties class only returns strings, so we parse them here
 	private int parseInt(String property) {return Integer.parseInt(property.trim());}
 	private boolean parseBoolean(String property) {return Boolean.parseBoolean(property.trim());}
 	private double parseDouble(String property) {return Double.parseDouble(property.trim());}
@@ -112,7 +112,7 @@ public class Parameters implements Serializable {
 
 
 	/**  It's tells you when to parameters are the same. 
-	 * Java is a bit restarted this way ....
+	 * Java compares references unless we define this
 	 */
 	public boolean equals(Object obj) {
 		if(obj==null)return false;

@@ -8,7 +8,7 @@ There are two versions here, and they are the same method:
 
 | | Where | What |
 |---|---|---|
-| Version 20 | `edu/`, `input.txt` | The original code from the PhD. Only its routines for saving, loading and deleting files are new, and an unused function is gone; the results are the same to the last bit |
+| Version 20 | `edu/`, `input.txt` | The original code from the PhD. Only its routines for saving, loading and deleting files are new, an unused function is gone and some comments are tidied; the results are the same to the last bit |
 | Version 21 | `fastjava/` | Rewritten in 2026 for speed: same collisions, same weights, new data layout and algorithms |
 
 ## How much faster

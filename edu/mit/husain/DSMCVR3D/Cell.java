@@ -9,8 +9,8 @@ import java.io.Serializable;
 
 final public class Cell implements Serializable{
 
-	/* and the test branch delme DELME
-	 * this is the 	MASTER  branch
+	/* one cell of the domain: its particles,
+	 * its collisions and its accumulated samples
 	 */
 	private static final long serialVersionUID = 29L;
 	final ArrayListInt pkPtrs;
@@ -148,7 +148,7 @@ final public class Cell implements Serializable{
 		}
 		
 		
-		private void printWts() {//TODO: DELETE THIS METHOD
+		private void printWts() {//for debugging
 			for(int i=0;i<gas.w.length;i++)System.err.println(gas.w[i]);
 		}
 
@@ -165,7 +165,7 @@ final public class Cell implements Serializable{
 		public double pixy(){
 			final double k=pars.k,mass=pars.mass, Nsamples=Eq.Nsamples,Nsteps = Eq.Nsteps,Neq = pars.n0Ref,NEff = pars.neff,Teq=pars.TRef,vol=volume();
 			double CapitalDeltaxy = NE.CxCy()-Eq.CxCy();
-			return 218232.0;//TODO:this is almost certainly wrong! why is there a NE property here? ~!!!(mass*((Nsamples*CapitalDeltaxy*
+			return 218232.0;//placeholder: the VR shear is not implemented (mass*((Nsamples*CapitalDeltaxy*
 //					NEff)/Nsteps
 //					- vol*ux()*uy()*rhoNE()))/vol;
 		}
@@ -175,7 +175,7 @@ final public class Cell implements Serializable{
 		public double pixyne(){
 			final double mass=pars.mass, Nsamples=Eq.Nsamples,Nsteps = Eq.Nsteps,NEff = pars.neff,vol=volume();
 			double CapitalDeltaxyne = NE.CxCy();
-			return 218232.5;//TODO: this is also wrong .....possibley.....(mass*((Nsamples*CapitalDeltaxyne*NEff)/Nsteps- 
+			return 218232.5;//placeholder: the NE shear is not implemented (mass*((Nsamples*CapitalDeltaxyne*NEff)/Nsteps- 
 //					vol*uxne()*uyne()*rhoNE()))/vol;
 		}
 
@@ -260,8 +260,8 @@ final public class Cell implements Serializable{
 	public int calculateCandidatesIncludingCarryOver() {
 		double exactCanidate,dia=pars.dia,neff=pars.neff,volume=volume(),dt=pars.dt;
 		int cellNum=pkPtrs.length;
-		//God I hope this is exactly right. note that you have to be careful with the casting and such. 
-		exactCanidate = ((double)(cellNum) * (double)(cellNum)  * PI *                   //careful about the FREAKING 1.0!!!!
+		//note that you have to be careful with the casting and such. 
+		exactCanidate = ((double)(cellNum) * (double)(cellNum)  * PI *                   //careful about the 1.0
 				dia * dia * MX * neff *										// eventually SHould be:cellNum * (cellNum - 1.0)
 				dt) / (2.000000 * volume);
 		exactCanidate += carryOver; //carryOver takes care of the cases when the number of collisions is not an integer 

@@ -24,7 +24,7 @@ but not the shared cache and clock effects, so absolute numbers may be too high;
   T^1.5 for every particle, eight calls per particle per step at 50 to 63 ns each, for numbers that are constant over a
   cell. A copy that remembers them gives **bit-identical results and runs 2.5x faster at Kn 1, 2.6x at Kn 10, 1.5x at
   Kn 0.1** [M].
-- The guess in the brief is right for Kn 10 and Kn 1 (per-particle work dominates) and wrong for Kn 0.1, where the
+- The first guess was right for Kn 10 and Kn 1 (per-particle work dominates) and wrong for Kn 0.1, where the
   neighbour search alone is 34% (steady) and 27% (transient).
 - The two conversions can be removed as a pass, exactly: keep weights in the global reference and multiply by one
   exponential of a quadratic where a weight is used. Proof in section 7, checked numerically to 2e-14.
@@ -251,7 +251,7 @@ Paths are under `edu/mit/husain/DSMCVR3D/`.
    reference; that same pair is then tested against the new MX (290-296). In ref.
 3. **On growth the candidate total is recomputed with the new MX and replaces the old total**; the loop counter goes on
    (293). The recomputation adds the carry-over that the first call had just left, so the fraction is counted twice in
-   that step (267-269). A mistake, small. In ref.
+   that step (267-269). The effect is small. In ref.
 4. **Candidate count** N²·π d² MX F dt/(2V) + carry-over, truncated, remainder kept per cell (260-272), N the actual
    number in the cell. Pairs are two independent draws, so a particle can be paired with itself (285-286): v = 0,
    never accepted, both factors 1, no effect. N² and self-pairs belong together: using N(N-1) with self-pairs, or N²
@@ -299,7 +299,7 @@ Paths are under `edu/mit/husain/DSMCVR3D/`.
     precision the rounding drift is larger and this step starts to matter; keep it, with the sum in double.
 21. **Outputs are ratios of accumulated sums**, not averages of per-step ratios. n uses the nominal N₀ (Cell.java:93).
 
-**Mistakes in the output formulas and constants**
+**Output formulas and constants**
 
 22. Velocity: integer division (Cell.java:101, 107, 114, 119, 126, 131). Only the output is affected; inside a step
     Nsteps = 1 and the division is exact, so the dynamics are not. Not in ref (corrected). Do not copy.
