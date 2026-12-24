@@ -8,7 +8,7 @@ There are two versions here, and they are the same method:
 
 | | Where | What |
 |---|---|---|
-| Version 20 | `edu/`, `input.txt` | The original code from the PhD, unchanged |
+| Version 20 | `edu/`, `input.txt` | The original code from the PhD. Only its routines for saving, loading and deleting files are new, and an unused function is gone; the results are the same to the last bit |
 | Version 21 | `fastjava/` | Rewritten in 2026 for speed: same collisions, same weights, new data layout and algorithms |
 
 ## How much faster
@@ -85,3 +85,8 @@ Check it yourself (also needs Python 3 with numpy):
 | `new_flows/` | results of version 20 for more flows, one by one for every replica |
 
 For the research behind this see the [group's page](http://web.mit.edu/ngh-group/).
+
+## License
+
+[MIT](LICENSE). The coefficients of the logarithm, sine and cosine in `FastMath.java` come from Sun's fdlibm (notice in the file), those of the
+single-precision exponential from Cephes; the random numbers are xoshiro256+ and SplitMix64 (public domain).

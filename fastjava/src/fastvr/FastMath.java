@@ -3,6 +3,14 @@ package fastvr;
 import jdk.incubator.vector.*;
 import static jdk.incubator.vector.VectorOperators.*;
 
+/*
+ * The coefficients of ln, sin and cos and the way ln is put together are those of fdlibm, whose notice is:
+ *
+ * Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.
+ * Developed at SunSoft, a Sun Microsystems, Inc. business.
+ * Permission to use, copy, modify, and distribute this software is freely granted, provided that this notice is preserved.
+ */
+
 /** exp as 2^n times a polynomial in the remainder (relative error below 5e-16 for |x| < 700), natural logarithm, sine and cosine */
 final class FastMath {
 	private static final VectorSpecies<Double> D=DoubleVector.SPECIES_128;

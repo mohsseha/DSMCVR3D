@@ -9,7 +9,7 @@ script can be stopped and restarted.
 Usage:  python3 tools/validation/run_java_check.py [--workers 8] [--test]
 The original source in edu/ is not modified: a copy is compiled
 with the same velocity integer-division fix the reference converter applies."""
-import argparse, gzip, json, shutil, subprocess, sys, time
+import argparse, gzip, hashlib, json, shutil, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -31,9 +31,13 @@ TEST = {"tier3_kn0.1_transient_temperature_step": (2, None, 1), "tier2_kn0.1_cou
 
 def build():
     cls, src = OUT / "classes", OUT / "src"
-    if (cls / "ExtractResult.class").exists():
+    # built before from the same source? then use that
+    source = hashlib.sha256(b"".join(f.read_bytes() for f in sorted((SRC / "edu").rglob("*.java")))).hexdigest()
+    stamp = OUT / "classes.source"
+    if (cls / "ExtractResult.class").exists() and stamp.exists() and stamp.read_text() == source:
         return cls
     shutil.rmtree(src, ignore_errors=True)
+    shutil.rmtree(cls, ignore_errors=True)
     shutil.copytree(SRC / "edu", src / "edu")
     cell = next(src.rglob("Cell.java"))
     text = cell.read_text(errors="replace")
@@ -41,6 +45,7 @@ def build():
     cell.write_text(text.replace(BUG, FIX))
     files = [str(f) for f in src.rglob("*.java")] + [str(ROOT / "tools/validation/ExtractResult.java")]
     subprocess.run(["javac", "-nowarn", "-encoding", "ISO-8859-1", "-d", str(cls)] + files, check=True)
+    stamp.write_text(source)
     return cls
 
 

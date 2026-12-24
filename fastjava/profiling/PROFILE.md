@@ -20,7 +20,7 @@ but not the shared cache and clock effects, so absolute numbers may be too high;
 | Floor, plain DSMC [M, throw-away kernel] | 10 | 9 | 23 | 14 |
 | Possible gain, VR [E] | 40x | 50x | 15x | 27x |
 
-- **The largest single cost is not the exponential but `pow`.** `nfmb` (myUtils.java:100-108) recomputes mass^1.5 and
+- **The largest single cost is not the exponential but `pow`.** `nfmb` (myUtils.java) recomputes mass^1.5 and
   T^1.5 for every particle, eight calls per particle per step at 50 to 63 ns each, for numbers that are constant over a
   cell. A copy that remembers them gives **bit-identical results and runs 2.5x faster at Kn 1, 2.6x at Kn 10, 1.5x at
   Kn 0.1** [M].

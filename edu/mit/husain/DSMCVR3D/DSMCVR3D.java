@@ -7,7 +7,7 @@ import java.net.InetAddress;
 import java.net.UnknownHostException;
 //import static edu.mit.husain.DSMCVR3D.myUtils.*;//my personal shortcuts
 
-/** (C) 2008 All Rights Reserved 
+/** Copyright (c) 2008 Husain A. Al-Mohssen. MIT License, see the file LICENSE.
  * 
  * 
  * @author Husain A. Al-Mohssen

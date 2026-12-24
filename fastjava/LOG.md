@@ -504,3 +504,12 @@ validated twice, with the same seeds, so the second time is no new evidence for 
 and 3 neighbours, new random numbers for both codes, 288 replicas of the original and 576 of the fast code, none lost. The question was fixed beforehand:
 is the mean temperature above 300 K lower than the original's by 0.45%? Original 1.2121 +- 0.0009, fast code 1.2135 +- 0.0007: +0.12 +- 0.09%. So no;
 the -0.45 +- 0.15% was chance. Nothing else differs either: smallest p-value 0.35, velocity 0.00 +- 0.01%, heat flux +0.04 +- 0.07%.
+
+## 32. MIT license; copied code out of the original (Dec 24)
+
+`myUtils.java` held code from elsewhere: `erf` from a Princeton course page (nothing called it; deleted, with an unused array, constant and empty function
+next to it), and the routines that save, load and delete files, from tutorials (written anew). Nothing else in `edu/` changed but the two copyright lines.
+Three runs with fixed seeds (steady, transient, plain; 2, 5 and 2 ensembles) before and after: printed results identical, result files identical
+except for the two bytes of a time stamp, in which two runs of the old code differ as well. A restart file of the old code loads in the new one.
+`./validate.sh quick` and the long replays pass with the edited source. (The first try still used classes compiled from the old source:
+`run_java_check.py` kept what it had built once. It now builds again when `edu/` has changed.)

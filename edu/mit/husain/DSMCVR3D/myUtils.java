@@ -1,14 +1,17 @@
-/** (C) 2008 All Rights Reserved 
+/** Copyright (c) 2008 Husain A. Al-Mohssen. MIT License, see the file LICENSE.
  * 
  * @author Husain A. Al-Mohssen
  *
  */
 package edu.mit.husain.DSMCVR3D;
-import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.Random;
 import static java.lang.Math.*;
 
@@ -55,29 +58,12 @@ public class myUtils {
 		for(int i=0;i<x.length;i++)x2+=sq(x[i]);
 		return ((x2-ns*sq(avg(x)))/(ns-1));
 	}
+	/** delete a file or an empty directory; nothing happens if there is none, write-protected files are refused */
 	final public static void deleteFileIfExist(String fileName) {
-		// A File object to represent the filename
-		File f = new File(fileName);
-		// Make sure the file or directory exists and isn't write protected
-		if (!f.exists()) return;
-
-		if (!f.canWrite())
-			throw new IllegalArgumentException("Delete: write protected: "
-					+ fileName);
-
-		// If it is a directory, make sure it is empty
-		if (f.isDirectory()) {
-			String[] files = f.list();
-			if (files.length > 0)
-				throw new IllegalArgumentException(
-						"Delete: directory not empty: " + fileName);
-		}
-
-		// Attempt to delete it
-		boolean success = f.delete();
-
-		if (!success)
-			throw new IllegalArgumentException("Delete: deletion failed");
+		Path path=Paths.get(fileName);
+		if(Files.exists(path)&&!Files.isWritable(path))throw new IllegalArgumentException("Delete: write protected: "+fileName);
+		try{Files.deleteIfExists(path);}
+		catch(IOException e){throw new IllegalArgumentException("Delete: failed: "+fileName,e);}
 	}
 	void pushArrayAt(double[] tmp, double[] w, ArrayListInt ptrs) { 
 		for(int i=0;i<ptrs.length;i++){int pk=ptrs.get(i);w[pk]=tmp[pk];}
@@ -107,57 +93,19 @@ public class myUtils {
 				   *pow(T0,1.5));
 	}
 
-	/** this is a generic file loader 
-	 * 	it will take care of it's exceptions
-	 * @param filename  name of file
-	 * @return Object that was in a file
+	/** read back what {@link #saveObject} wrote
+	 * @return the object, or null (and a message) if that did not work
 	 */
 	final public static Object loadObjectFromFile(String filename){
-		Object obj=null;
-		FileInputStream f_in;
-		try {
-			f_in = new FileInputStream(filename);
-			// Read object using ObjectInputStream
-			ObjectInputStream obj_in = 	new ObjectInputStream (f_in);
-			// Read an object
-			obj = obj_in.readObject();
-			if(obj==null) {throw new Exception();}
-		} catch (Exception e) {
-			System.err.println("readFromFile:Problem loading file "+filename);
+		try(ObjectInputStream in=new ObjectInputStream(new FileInputStream(filename))){
+			return in.readObject();
+		}catch(Exception e){
+			System.err.println("loadObjectFromFile: problem loading file "+filename);
 			e.printStackTrace();
+			return null;
 		}
-		return obj;
 	}
-	/** my implementation of the Error Function. I copied this from:
-	 * http://www.cs.princeton.edu/introcs/21function/MyMath.java.html I don't know what the copyright is 
-	 * @param z
-	 * @return
-	 */
-	
-	double[] erfValues;
-	static double increments = 0.01;
-	
-	void test() {
-		
-	}
-	
-	final public static double erf(final double z) {
-		double t = 1.0 / (1.0 + 0.5 * Math.abs(z));
-
-		// use Horner's method
-		double ans = 1 - t * Math.exp( -z*z   -   1.26551223 +
-				t * ( 1.00002368 +
-						t * ( 0.37409196 + 
-								t * ( 0.09678418 + 
-										t * (-0.18628806 + 
-												t * ( 0.27886807 + 
-														t * (-1.13520398 + 
-																t * ( 1.48851587 + 
-																		t * (-0.82215223 + 
-																				t * ( 0.17087277))))))))));
-		if (z >= 0) return ans;
-		else        return -ans;
-	}
+	/** approximate error function, error below 4e-4; only used to choose a cell in velocity space */
 	final public static double cheapErf(final double z) {
 		final double a=0.1400122886866665f;
 		final double z2=(z*z);
@@ -169,29 +117,14 @@ public class myUtils {
 
 
 
-	/** this is a generic file saver of objects. 
-	 * 
-	 * @param filename name of file to write to 
-	 * @param obj whatever u wanna save....
-	 */
+	/** write an object to a file, replacing the file. A failure is reported, but the calculation goes on */
 	final public static void saveObject(String filename,Object obj){
-//		this code is from: http://www.javacoffeebreak.com/articles/serialization/index.html
-		try {
+		try{
 			deleteFileIfExist(filename);
-			// Write to disk with FileOutputStream
-			FileOutputStream f_out = new FileOutputStream(filename);
-			// Write object with ObjectOutputStream
-			ObjectOutputStream obj_out = new ObjectOutputStream (f_out);
-			// Write object out to disk
-			obj_out.writeObject(obj);
-			obj_out.flush();
-			System.err.print("...");//indicate we wrote things to disk. 
-		} catch (Exception e) {
-			e.printStackTrace();
-		}
+			try(ObjectOutputStream out=new ObjectOutputStream(new FileOutputStream(filename))){out.writeObject(obj);}
+			System.err.print("...");//saved
+		}catch(Exception e){e.printStackTrace();}
 	}
-
-
 }
 
 class State{
