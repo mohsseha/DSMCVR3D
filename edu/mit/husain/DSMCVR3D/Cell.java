@@ -260,8 +260,8 @@ final public class Cell implements Serializable{
 	public int calculateCandidatesIncludingCarryOver() {
 		double exactCanidate,dia=pars.dia,neff=pars.neff,volume=volume(),dt=pars.dt;
 		int cellNum=pkPtrs.length;
-		//note that you have to be careful with the casting and such. 
-		exactCanidate = ((double)(cellNum) * (double)(cellNum)  * PI *                   //careful about the 1.0
+		//God I hope this is exactly right. note that you have to be careful with the casting and such. 
+		exactCanidate = ((double)(cellNum) * (double)(cellNum)  * PI *                   //careful about the FREAKING 1.0!!!!
 				dia * dia * MX * neff *										// eventually SHould be:cellNum * (cellNum - 1.0)
 				dt) / (2.000000 * volume);
 		exactCanidate += carryOver; //carryOver takes care of the cases when the number of collisions is not an integer 
