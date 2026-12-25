@@ -22,7 +22,7 @@ BREAK = [
     ("local density not used", "Replica", "Math.log(nh/(t*Math.sqrt(t)))", "Math.log(1/(t*Math.sqrt(t)))"),
     ("sum of the weights not restored after collisions", "Sim", "return sum/now;", "return 1;"),
     ("sum of the weights not restored after collisions, scan and ordered", "Sim", "return a*sum/now;", "return a;"),
-    ("sum of the weights from its change even if hardly anything is left of it", "Sim", "if (!(now>1e-3*sum&&a*collider.largest<1e3*sum)) {", "if (false) {"),
+    ("sum of the weights from its change even if hardly anything is left of it", "Sim", "if (!(now>0.5*sum&&a*collider.largest<sum&&collider.cand<=2*n)) {", "if (false) {"),
     ("weights not rescaled at the walls", "Sim", "final double f=in/out;", "final double f=1;"),
     ("particles that cross the whole channel lose the rest of their flight", "Sim",
      "wall(K+1,SHIFT+K,-1,wallSpeed,thTop,to);\n\t\t}", "wall(K+1,SHIFT+K,-1,wallSpeed,thTop,to);\n\t\t\tend2[K]=start(K);\n\t\t}"),

@@ -89,8 +89,9 @@ final class SimF extends Replica {
 		if (collider.keepsGlobalWeights()) {
 			double now=sum+a*collider.weightChange;
 			// When weights run away, one particle can hold nearly all the weight of its cell and lose it in a collision. The two terms
-			// then cancel and leave rounding errors only: add up the weights instead.
-			if (!(now>1e-3*sum&&a*collider.largest<1e3*sum)) {
+			// then cancel and leave rounding errors only. Millions of candidates add up such errors too. So this is for cells in which little
+			// has happened, nearly all of them; in the others add up the weights.
+			if (!(now>0.5*sum&&a*collider.largest<sum&&collider.cand<=2*n)) {
 				now=0;
 				for (int i=lo;i<lo+n;i++) now+=w[i];
 				now*=a;

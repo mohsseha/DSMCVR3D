@@ -537,7 +537,8 @@ replicas lost, original 0 of 144, p = 0.13). The method's bias shows in the dens
 without them), nor rounding of the input (30 changes in the last bit move the rules by 1e-14; the fast code was 1e-8 off, by one factor for a whole
 cell). The scan and ordered engines got a cell's new sum of weights as old sum + change. If one particle holds nearly all the weight and loses it in a collision, that
 is a difference of two equal numbers: 1e-8 off when the sum falls by 1e7, worthless when it falls by 1e16. Now the weights are added up
-in that case. The three settings then agree to 1e-12 in all engines. New test "weights running away" and breakage 12, which is the old bug. Runs whose weights do not
+in that case. The three settings then agree to 1e-12 in all engines. (First only for sums that fell by 1,000. Seed 50055 then showed a milder form, 2e-9 after 9 million
+candidates in one cell; now they are added up whenever the sum halved, a collision made a weight as large as the sum, or there were more than 2 candidates per particle.) New test "weights running away" and breakage 12, which is the old bug. Runs whose weights do not
 run away are not affected (the 20 files are the same).
 
 **Review by a second reader** (no race, deadlock or forgotten state found). Corrected: cells of density 0 refused in vr mode; kept particles go to disk one by one;
@@ -549,3 +550,7 @@ One of the runs above took 111 minutes instead of 18. Repeated with the same bui
 Do the tests notice mistakes? 40 of 40.
 
 **Timings** before and after, alternately, one thread, quiet machine: the same within 0.1 ns (Kn 10 9.9, Kn 1 10.1, Kn 0.1 89, transient 33.4 ns).
+
+**First full validation from a fresh clone** (Dec 24, 21:58 to Dec 25, 00:35, SEED=5, commit e552039): 10 of 11 steps ok, the four reference cases PASS, 9 flows none different, 40 of 40.
+One of 200 random starts failed (50055): the carry-over was 1.7e-8 of a candidate off, limit 1e-8. It is what remains of the number of candidates, 120,000 in that cell, whose
+bound MX agreed to 3e-14: rounding, and the rules differ from themselves in the same way. The test now takes the difference relative to the number of candidates.

@@ -146,7 +146,7 @@ public final class Tests {
 				r.at(t,k);o.collideCell(k,order.get(k),draws(r));
 				eSum=Math.max(eSum,rel(OldRules.sumW(order.get(k)),before,before));
 				coll+=o.collisions[k];
-				eMx=Math.max(eMx,rel(s.mx[k],o.MX[k]/v0,1));eMx=Math.max(eMx,rel(s.carry[k],o.carryOver[k],1));
+				eMx=Math.max(eMx,rel(s.mx[k],o.MX[k]/v0,1));eMx=Math.max(eMx,rel(s.carry[k],o.carryOver[k],Math.max(1,s.candFactor*order.get(k).size()*order.get(k).size()*s.mx[k])));   // it is what remains of the number of candidates
 				if (s.mx[k]>mxBefore[k]) grow++;
 			}
 			mxBefore=s.mx.clone();
