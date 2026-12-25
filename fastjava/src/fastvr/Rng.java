@@ -60,6 +60,13 @@ public class Rng implements RandomGenerator {
 		a1.intoArray(s,8);b1.intoArray(s,10);c1.intoArray(s,12);d1.intoArray(s,14);
 	}
 
+	/** everything on which the coming numbers depend; dirBuf is filled anew before each use */
+	final void state(Io io) throws java.io.IOException {
+		io.a(s,0,s.length);
+		pos=io.i(pos);
+		io.a(buf,pos,N);
+	}
+
 	/** position in {@link #buf} of n numbers that nobody has used; n at most N */
 	final int take(int n) {
 		if (pos+n>N) {fill(buf,N);pos=0;}

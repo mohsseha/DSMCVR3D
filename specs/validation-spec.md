@@ -103,6 +103,13 @@ column then shows the samples used). Their number is compared with the old code'
 at the false-alarm rate of the same-code test; a rejection gives DIFFERENT.
 Each case is called twice with different seeds.
 
+**Saving and continuing.** A code that can be stopped and continued must give the same output as if it had
+not been stopped, to the last bit. The test kills it at random moments, repeatedly, also while it saves, and
+compares files. The runner can be given a command that does this on every call; the verdicts must not change.
+
+**Other starts.** A steady state must not depend on the start: the steady cases must also pass when they start
+from the opposite of the flow the walls want. Starts that are resolved in time are compared with plain DSMC.
+
 Beside the verdict of section 4 the runner reports, separately:
 
 - **Exact checks:** rows, cells, snapshots, no NaN, sample count, seed has an

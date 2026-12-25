@@ -30,19 +30,12 @@ final class Sim extends Replica {
 	}
 	@Override Collider collider() {return collider;}
 
-	@Override void begin() {
-		for (int b=0;b<K+3;b++) end[b]=start(b);
-		final double s=Math.sqrt(0.5);
-		for (int i=0;i<K*N0;i++) {
-			double h=rng.nextDouble()*K;
-			int p=end[(int)h]++;
-			y[p]=SHIFT+h;cx[p]=s*rng.nextGaussian();cy[p]=s*rng.nextGaussian();cz[p]=s*rng.nextGaussian();
-		}
-		checkFull(end);
-		sumW=K*(double)N0;
-		Arrays.fill(w,1);
+	@Override void noWeights() {Arrays.fill(w,1);}
+	@Override void put(int p,double h,double x,double v,double z,double weight) {y[p]=h;cx[p]=x;cy[p]=v;cz[p]=z;w[p]=weight;}
+	@Override double get(int what,int p) {return (what==0?y:what==1?cx:what==2?cy:what==3?cz:w)[p];}
+	@Override void order() {if (ordered!=null) ordered.order();}
+	@Override void firstFlight() {
 		if (ordered!=null) {
-			ordered.order();
 			for (int k=0;k<K;k++) ordered.setFactor(k,1);
 			ordered.flight();
 			return;
@@ -87,7 +80,17 @@ final class Sim extends Replica {
 		if (ordered==null) Passes.toLocal(cx,cy,cz,w,lo,n,a,al,bx,by,bz,ga,om);
 		Prof.lap(1);
 		collider.collide(k,lo,n);
-		if (collider.keepsGlobalWeights()) return a*sum/(sum+a*collider.weightChange);
+		if (collider.keepsGlobalWeights()) {
+			double now=sum+a*collider.weightChange;
+			// When weights run away, one particle can hold nearly all the weight of its cell and lose it in a collision. The two terms
+			// then cancel and leave rounding errors only: add up the weights instead.
+			if (!(now>1e-3*sum&&a*collider.largest<1e3*sum)) {
+				now=0;
+				for (int i=lo;i<lo+n;i++) now+=w[i];
+				now*=a;
+			}
+			return a*sum/now;
+		}
 		Prof.lap(8);
 		final double now=Passes.toGlobal(cx,cy,cz,om,lo,n,al,bx,by,bz,ga,w);
 		Prof.lap(5);

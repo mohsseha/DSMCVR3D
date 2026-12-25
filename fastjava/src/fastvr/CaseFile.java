@@ -13,6 +13,10 @@ public final class CaseFile {
 	public final boolean steady;
 	public final int cells,perCell,neighbours,totalSteps,snapshots,samplingStart;
 	final double kn,relDt,wall,tTop,tBot,tRef,n0,mass;
+	/** null: every replica starts from equilibrium */
+	final InitialState initial;
+	/** a uniform gas without walls: particles collide but do not move ("homogeneous": true) */
+	final boolean homogeneous;
 
 	@SuppressWarnings("unchecked")
 	public CaseFile(Path file) throws IOException {
@@ -30,6 +34,40 @@ public final class CaseFile {
 		n0=num(p,"reference_number_density_per_m3");mass=num(p,"molecular_mass_kg");
 		for (String k:new String[]{"knudsen","time_step_over_mean_collision_time","wall_temperature_top_K","wall_temperature_bottom_K","reference_temperature_K","reference_number_density_per_m3","molecular_mass_kg"})
 			if (!(num(p,k)>0)) throw bad("\""+k+"\" must be positive");
+		final Object h=p.get("homogeneous");
+		if (h!=null&&!(h instanceof Boolean)) throw bad("\"homogeneous\" must be true or false");
+		homogeneous=Boolean.TRUE.equals(h);
+		initial=p.get("initial_state")==null?null:initial(p.get("initial_state"));
+	}
+	@SuppressWarnings("unchecked")
+	private InitialState initial(Object o) {
+		if (!(o instanceof Map)) throw bad("\"initial_state\" must be a group { ... }");
+		final Map<String,Object> m=(Map<String,Object>)o;
+		final String[] known={"density_over_mean","velocity_x_over_most_probable_speed","velocity_y_over_most_probable_speed","temperature_K","stream_speed_over_most_probable_speed"};
+		for (String k:m.keySet()) if (!Arrays.asList(known).contains(k)) throw bad("\"initial_state\" has an unknown entry \""+k+"\". It can have "+String.join(", ",known));
+		final double[] t=profile(m,known[3],tRef);
+		for (int k=0;k<cells;k++) t[k]/=tRef;
+		return new InitialState(profile(m,known[0],1),profile(m,known[1],0),profile(m,known[2],0),t,m.containsKey(known[4])?num(m,known[4]):0);
+	}
+	/** one number for all cells, or a list with one for each */
+	private double[] profile(Map<String,Object> m,String k,double otherwise) {
+		final double[] x=new double[cells];
+		Arrays.fill(x,otherwise);
+		if (!m.containsKey(k)) return x;
+		if (!(m.get(k) instanceof List<?> l)) {Arrays.fill(x,num(m,k));return x;}
+		if (l.size()!=cells) throw bad("\""+k+"\" has "+l.size()+" values for "+cells+" cells");
+		for (int i=0;i<cells;i++) {
+			if (!(l.get(i) instanceof Double d)||d.isNaN()||d.isInfinite()) throw bad("\""+k+"\" holds something that is not a number");
+			x[i]=d;
+		}
+		return x;
+	}
+	/** what must be the same for particles to be moved from one run to another */
+	String gas() {return "cells "+cells+", particles per cell "+perCell+", Knudsen number "+kn+", density "+n0+", temperature "+tRef+", mass "+mass;}
+	/** everything that has an influence on the result, one per line */
+	String settings() {
+		return gas()+"\nkind "+(steady?"steady":"transient")+"\nneighbours "+neighbours+"\ntime step "+relDt+"\nwall speed "+wall+"\nwall temperatures "+tTop+", "+tBot
+			+"\ntotal steps "+totalSteps+", snapshots "+snapshots+", sampling starts at "+samplingStart+"\nhomogeneous "+homogeneous+"\ninitial state "+(initial==null?"equilibrium":initial);
 	}
 	private static IllegalArgumentException bad(String s) {return new IllegalArgumentException("case file: "+s);}
 	private static int whole(Map<String,Object> m,String k,int least) {
@@ -40,7 +78,7 @@ public final class CaseFile {
 	/** the same flow as a transient of the given length */
 	CaseFile(CaseFile c,int totalSteps,int snapshots) {
 		name=c.name;steady=false;cells=c.cells;perCell=c.perCell;neighbours=c.neighbours;this.totalSteps=totalSteps;this.snapshots=snapshots;samplingStart=totalSteps;
-		kn=c.kn;relDt=c.relDt;wall=c.wall;tTop=c.tTop;tBot=c.tBot;tRef=c.tRef;n0=c.n0;mass=c.mass;
+		kn=c.kn;relDt=c.relDt;wall=c.wall;tTop=c.tTop;tBot=c.tBot;tRef=c.tRef;n0=c.n0;mass=c.mass;initial=c.initial;homogeneous=c.homogeneous;
 	}
 	private static double num(Map<String,Object> m,String k) {
 		if (!(m.get(k) instanceof Double d)||d.isNaN()||d.isInfinite()) throw bad("\""+k+"\" is missing or not a number");
@@ -50,7 +88,7 @@ public final class CaseFile {
 	// Units: velocity = reference most probable speed, length = cell height, time = one time step, T and n = reference values
 
 	/** distance in cell heights covered in one step at the most probable speed */
-	double dt() {return relDt/CBAR*kn*cells;}
+	double dt() {if (homogeneous) return 0;return relDt/CBAR*kn*cells;}
 	/** radius of the averaging ball in velocity space (Parameters.eps) */
 	double eps() {return Math.pow(neighbours/(0.26*perCell),1.0/3.0);}
 	/** collision candidates of a cell = this x (particles in it)^2 x (collision-rate bound MX) */

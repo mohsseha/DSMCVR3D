@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Exact comparison of the original code with the fast one at random settings nobody tuned anything for.
 
-  random_settings.py [--count N] [--seed S] [--seconds T] [--workers W] [--only I]
+  random_settings.py [--count N] [--seed S] [--seconds T] [--workers W] [--only I] [--starts] [--restarts]
 
 Setting i is drawn from the seed S + i: Knudsen number 0.05 to 20, 2 to 60 cells, 30 to 8,000 particles per cell,
 3 to 40 neighbours, time step, wall speed 0 to 0.3 and wall temperatures 270 to 330 K. Every fifth is plain DSMC.
@@ -11,12 +11,14 @@ Two links are checked for each, every particle after every step:
   rules = fast       OldRules against the fast code, for the engine it would choose and one other
 So original = fast up to rounding, for equal random numbers. (It cannot see a bad random generator: test.sh and
 run_suite.py do that.) T sets the length: about T seconds of the original code per setting, at least 5 steps.
+--starts: every setting gets a start away from equilibrium, a random profile of density, velocity and temperature or two streams, some without flight
+and walls. The original has no option for that, so the particles are put into it. --restarts: the fast code is saved, thrown away and read again after every step.
 With few particles and few neighbours the weights can grow without limit, a property of the method. The original then stops with
 "w is NaN" or goes on with a negative density; the fast code stops. That counts as "diverged", but only if every step before
 was the same in both links.
 Time steps are kept below 1/5 of a flight across the channel: in longer ones a particle can hit both walls in one step, and
 then the two codes share out the weights at the walls differently (fastjava/README.md). Table: runs/fastjava/random/<S>.csv. Exit code 0: nothing failed."""
-import argparse, csv, math, random, re, subprocess, sys
+import argparse, csv, math, os, random, re, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import replay_old_code as ro
@@ -25,6 +27,7 @@ ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDe
 ap.add_argument("--count", type=int, default=20); ap.add_argument("--seed", type=int, default=1000)
 ap.add_argument("--seconds", type=float, default=5); ap.add_argument("--workers", type=int, default=4)
 ap.add_argument("--only", type=int, help="just setting number I, with all output")
+ap.add_argument("--starts", action="store_true"); ap.add_argument("--restarts", action="store_true")
 a = ap.parse_args()
 out = ro.ROOT / "runs/fastjava/random"
 classes = ro.build_probe(out)
@@ -49,6 +52,16 @@ def setting(i):
          "wall_speed_over_most_probable_speed": wall, "wall_temperature_top_K": 300.0 + dT, "wall_temperature_bottom_K": 300.0 - dT,
          "reference_temperature_K": 300.0, "reference_number_density_per_m3": 1.4e17, "molecular_mass_kg": 5e-26, "molecular_diameter_m": 4e-10,
          "total_steps": 1000, "transient_snapshots": 1, "steady_sampling_starts_at_step": 0}
+    if a.starts:
+        s = random.Random(f"start {a.seed + i}")                         # another stream: the settings stay what they are without --starts
+        f = [s.uniform(0, 1) for _ in range(6)]
+        wave = lambda mean, size, f: [round(mean + size * math.sin(2 * math.pi * (f + (k + 0.5) / cells * (1 + int(3 * f)) / 2)), 4) for k in range(cells)]
+        kind = s.choice(["profile", "profile", "streams", "uniform gas"])
+        p["initial_state"] = {"density_over_mean": wave(1, 0.4 * f[0], f[1]), "temperature_K": wave(300, 90 * f[2], f[3]),
+                              "velocity_x_over_most_probable_speed": wave(0, 0.2, f[4]), "velocity_y_over_most_probable_speed": wave(0, 0.1, f[5])}
+        if kind != "profile":
+            p["initial_state"] = {"stream_speed_over_most_probable_speed": round(0.05 + 0.25 * f[0], 3)}
+        p["homogeneous"] = kind == "uniform gas"
     plain = i % 5 == 4
     engine = ["plain"] if plain else [None, r.random()]                 # its own choice, and one of the two others
     collisions = 0.5 * dt * cells * pk
@@ -83,7 +96,8 @@ def one(i):
     for engine in engines:
         if isinstance(engine, float):
             engine = [e for e in ("scan", "ordered", "grid") if e != used.group(1)][int(2 * engine)]
-        q = subprocess.run([str(ro.HERE / "test.sh"), "long", str(file) + ".json", str(steps)] + ([engine] if engine else []), capture_output=True, text=True)
+        q = subprocess.run([str(ro.HERE / "test.sh"), "long", str(file) + ".json", str(steps)] + ([engine] if engine else []), capture_output=True, text=True,
+                           env={**os.environ, "FASTVR_JAVA_OPTS": f"-Dfastvr.restarting={str(a.restarts).lower()}"})
         if a.only is not None:
             print(q.stdout, q.stderr)
         used = re.search(r"^\s+(scan|ordered|grid|plain), ", q.stdout, re.M)
@@ -112,7 +126,7 @@ with ThreadPoolExecutor(a.workers) as ex:
               f" {row['steps']:5d} steps {row.get('collisions', '-'):>8s} coll. {row.get('engines', ''):13s} {row['result']}", flush=True)
 keys = list(dict.fromkeys(k for r in rows for k in r))
 if a.only is None:
-    with open(out / f"{a.seed}.csv", "w", newline="") as fh:
+    with open(out / f"{a.seed}{'_starts' * a.starts}{'_restarts' * a.restarts}.csv", "w", newline="") as fh:
         w = csv.DictWriter(fh, keys); w.writeheader(); w.writerows(rows)
 n = lambda s: sum(r["result"].startswith(s) for r in rows)
 worst = lambda k: max((float(r[k]) for r in rows if k in r), default=0)

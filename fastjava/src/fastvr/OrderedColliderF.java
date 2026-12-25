@@ -59,6 +59,13 @@ final class OrderedColliderF extends Collider {
 		nMoved=0;Arrays.fill(first,0);Arrays.fill(isMoved,(byte)0);
 	}
 
+	/** the limits of the bins. Between two steps no particle is out of order */
+	@Override void state(Io io) throws java.io.IOException {
+		super.state(io);
+		io.a(seg,0,seg.length);
+		if (io.reading()) {nMoved=0;Arrays.fill(first,0);Arrays.fill(isMoved,(byte)0);}
+	}
+
 	@Override void collide(int k,int lo,int n) {
 		final float[] cx=s.cx,cy=s.cy,cz=s.cz,w=s.w;
 		final long[] r=s.rng.buf;
@@ -66,7 +73,7 @@ final class OrderedColliderF extends Collider {
 		begin(k,n);
 		first[k]=nMoved;
 		double imx=1/mx;
-		change[0]=0;
+		change[0]=0;largest=0;
 		int events=0;
 		for (int c=0;c<cand;) {
 			drawDirections(events);
@@ -89,7 +96,7 @@ final class OrderedColliderF extends Collider {
 					cx[pa]=(float)(gx+x);cy[pa]=(float)(gy+y);cz[pa]=(float)(gz+z);
 					cx[pb]=(float)(gx-x);cy[pb]=(float)(gy-y);cz[pb]=(float)(gz-z);
 					final double na=both/a0*s.inverseRatio(cx[pa],cy[pa],cz[pa]),nb=both/a0*s.inverseRatio(cx[pb],cy[pb],cz[pb]);
-					change[0]+=na-w[pa]+nb-w[pb];
+					change[0]+=na-w[pa]+nb-w[pb];largest=Math.max(largest,na+nb);
 					w[pa]=(float)na;w[pb]=(float)nb;
 					if (isMoved[pa]==0) remember(pa);
 					if (isMoved[pb]==0) remember(pb);

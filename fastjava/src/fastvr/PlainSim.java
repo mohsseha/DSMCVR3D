@@ -15,6 +15,7 @@ final class PlainSim extends Replica {
 		/** the unused directions as records of four numbers */
 		final double[] E=new double[4*ex.length];
 		PlainCollider(PlainSim s) {super(s);this.s=s;}
+		@Override void state(Io io) throws java.io.IOException {super.state(io);PassesP.records(ex,ey,ez,0,ex.length-2,E);}
 
 		@Override void collide(int k,int lo,int n) {
 			final long[] r=s.rng.buf;
@@ -52,15 +53,10 @@ final class PlainSim extends Replica {
 		return Math.sqrt(x*x+y*y+z*z);
 	}
 
-	@Override void begin() {
-		for (int b=0;b<K+3;b++) end[b]=start(b);
-		final double s=Math.sqrt(0.5);
-		for (int i=0;i<K*N0;i++) {
-			double h=rng.nextDouble()*K;
-			int p=4*(end[(int)h]++);
-			R[p]=s*rng.nextGaussian();R[p+1]=s*rng.nextGaussian();R[p+2]=s*rng.nextGaussian();R[p+3]=SHIFT+h;
-		}
-		checkFull(end);
+	@Override void noWeights() {}
+	@Override void put(int p,double h,double x,double v,double z,double weight) {R[4*p]=x;R[4*p+1]=v;R[4*p+2]=z;R[4*p+3]=h;}
+	@Override double get(int what,int p) {return what==4?1:R[4*p+(what==0?3:what-1)];}
+	@Override void firstFlight() {
 		beginFlight();
 		for (int k=0;k<K;k++) PassesP.fly(start(k),end[k]-start(k),dt,R,R2,cellAt,end2);
 		endFlight();

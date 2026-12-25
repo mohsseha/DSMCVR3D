@@ -26,11 +26,18 @@ abstract class Collider {
 	Collider(Replica r) {this.r=r;}
 	/** forget everything left from an earlier replica */
 	void reset() {dir=DIRS;}
+	/** what is left from one step to the next: directions drawn but not used. More in those that have more */
+	void state(Io io) throws java.io.IOException {
+		dir=io.i(dir);
+		io.a(ex,dir,DIRS);io.a(ey,dir,DIRS);io.a(ez,dir,DIRS);
+	}
 	/** Collide the n particles from slot lo on, all in cell k. Changes the velocities in s, and s.om. */
 	abstract void collide(int k,int lo,int n);
 	/** true if collide also updates the global weights s.w and leaves the change of their sum in weightChange */
 	boolean keepsGlobalWeights() {return false;}
 	double weightChange;
+	/** and the largest global weights (sum of the two) that came out of a collision in between */
+	double largest;
 
 	final void begin(int k,int n) {
 		mx=r.mx[k];cf=r.candFactor*n*n;

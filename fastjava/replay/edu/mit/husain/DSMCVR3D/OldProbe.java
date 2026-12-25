@@ -24,6 +24,14 @@ public class OldProbe {
 
 	/** the gas of an input file, at equilibrium, before the first step */
 	public OldProbe(String input) {myUtils.r=draws;par=new Parameters(input);gas=new Gas(par);}
+	/** other particles instead: {y, cx, cy, cz, w} in SI units. The setup of the relaxation problem is commented out in the original, but the rest of it is there */
+	public void start(double[][] p,boolean homogeneous) {
+		double sum=0;
+		for (int i=0;i<p.length;i++) {gas.y[i]=p[i][0];gas.Cx[i]=p[i][1];gas.Cy[i]=p[i][2];gas.Cz[i]=p[i][3];gas.w[i]=p[i][4];sum+=p[i][4];}
+		if (!par.regularDSMC) gas.SigmaWLastStep=sum;
+		try {Field f=Parameters.class.getDeclaredField("homolleIC");f.setAccessible(true);f.setBoolean(par,homogeneous);}
+		catch (ReflectiveOperationException e) {throw new RuntimeException(e);}
+	}
 	/** one step; its random numbers are then draws 0 ... draws.n-1 */
 	public void step() {draws.n=0;gas.step();}
 

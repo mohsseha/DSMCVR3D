@@ -38,6 +38,13 @@ Needs a JDK (written with OpenJDK 23), nothing else.
 The case file holds the flow (Knudsen number, cells, particles, wall speeds and temperatures). The output has density, velocity,
 temperature and heat flux per cell, each with an error bar from the scatter of the replicas. All options: [fastjava/README.md](fastjava/README.md).
 
+**Stop and continue.** The run is saved every 120 minutes to `out.csv.saved`; every save replaces the one before. If the run is killed, give the same command
+again with `--resume`. The result is the same to the last bit as if it had never stopped. `--save-every 10` saves every 10 minutes (at least 1).
+
+**Start away from equilibrium.** Normally all replicas start from equilibrium. With an `initial_state` in the case file they start from a profile of density,
+velocity and temperature, or from two streams of gas that relax. `--keep-particles` and `--start-from` hand the particles of one run to the next.
+Examples: [fastjava/README.md](fastjava/README.md).
+
 ## How we know it is the same method
 
 Same input, same random numbers, then compare every particle after every step. And because that can only cover short runs, compare averages
@@ -49,16 +56,18 @@ over long ones too.
 | Four reference flows | Long averages with independent random numbers | Worst cell: velocity along the walls 0.1% off, temperature 0.6%, heat flux 0.8%, velocity across 0.7%; no more than chance gives in the worst of so many cells |
 | Eight more flows | Kn 0.1 to 20, fast and very slow walls, heating, start-up in time; 160 to 200 runs of the original against twice as many | No difference in any. Velocity within 0.1%, temperature within 0.25%, heat flux within 0.8% |
 | How often weights run away | A flow chosen to be unstable, 480 runs of the original and 960 new ones | 2.7% and 1.8% of the runs, within chance; the averages of the others agree |
-| Do the checks notice errors? | 28 rules broken on purpose, one at a time; and a collision rate 2% too high in the averages | All 28 noticed step by step; the averages noticed the 2% in both flows tried |
+| Stopped and continued runs | Killed at random moments and continued, all modes; and saved and read again after every single step against the original's rules | The same files, byte by byte |
+| Other starts | 400 random starts away from equilibrium, the original given the same particles; plain DSMC; the theory of relaxation for hard spheres | The same step by step; agreement within the error bars |
+| Do the checks notice errors? | 40 rules broken on purpose, one at a time; and a collision rate 2% too high in the averages | All 40 noticed step by step; the averages noticed the 2% in both flows tried |
 
 An earlier, short comparison at Kn 1 with 1,600 particles per cell had the mean temperature change 0.45 ± 0.15% below the original's. Repeated with 288 runs
 of the original and 576 new ones it is +0.12 ± 0.09%, so that was chance ([LOG.md, entry 31](fastjava/LOG.md)).
 
 Check it yourself (also needs Python 3 with numpy):
 
-    ./validate.sh quick          4 minutes
-    ./validate.sh full           1 to 2 hours
-    ./validate.sh extensive      2 hours
+    ./validate.sh quick          12 minutes
+    ./validate.sh full           2 hours
+    ./validate.sh extensive      3 hours
 
 ## What to know before using it
 

@@ -34,19 +34,12 @@ final class SimF extends Replica {
 	}
 	@Override Collider collider() {return collider;}
 
-	@Override void begin() {
-		for (int b=0;b<K+3;b++) end[b]=start(b);
-		final double s=Math.sqrt(0.5);
-		for (int i=0;i<K*N0;i++) {
-			double h=rng.nextDouble()*K;
-			int p=end[(int)h]++;
-			y[p]=(float)(SHIFT+h);cx[p]=(float)(s*rng.nextGaussian());cy[p]=(float)(s*rng.nextGaussian());cz[p]=(float)(s*rng.nextGaussian());
-		}
-		checkFull(end);
-		sumW=K*(double)N0;
-		Arrays.fill(w,1);
+	@Override void noWeights() {Arrays.fill(w,1);}
+	@Override void put(int p,double h,double x,double v,double z,double weight) {y[p]=(float)h;cx[p]=(float)x;cy[p]=(float)v;cz[p]=(float)z;w[p]=(float)weight;}
+	@Override double get(int what,int p) {return (what==0?y:what==1?cx:what==2?cy:what==3?cz:w)[p];}
+	@Override void order() {if (ordered!=null) ordered.order();}
+	@Override void firstFlight() {
 		if (ordered!=null) {
-			ordered.order();
 			for (int k=0;k<K;k++) ordered.setFactor(k,1);
 			ordered.flight();
 			return;
@@ -93,7 +86,17 @@ final class SimF extends Replica {
 		if (ordered==null) PassesF.toLocal(cx,cy,cz,w,lo,n,(float)a,(float)al,(float)bx,(float)by,(float)bz,(float)ga,om);
 		Prof.lap(1);
 		collider.collide(k,lo,n);
-		if (collider.keepsGlobalWeights()) return a*sum/(sum+a*collider.weightChange);
+		if (collider.keepsGlobalWeights()) {
+			double now=sum+a*collider.weightChange;
+			// When weights run away, one particle can hold nearly all the weight of its cell and lose it in a collision. The two terms
+			// then cancel and leave rounding errors only: add up the weights instead.
+			if (!(now>1e-3*sum&&a*collider.largest<1e3*sum)) {
+				now=0;
+				for (int i=lo;i<lo+n;i++) now+=w[i];
+				now*=a;
+			}
+			return a*sum/now;
+		}
 		Prof.lap(8);
 		final double now=n+PassesF.toGlobal(cx,cy,cz,om,lo,n,(float)al,(float)bx,(float)by,(float)bz,(float)ga,w);
 		Prof.lap(5);

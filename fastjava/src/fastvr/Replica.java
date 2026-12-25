@@ -42,6 +42,10 @@ abstract class Replica {
 	/** factor still to be applied to all weights w (global rescale of the old code; 1 up to rounding) */
 	double scale=1;
 	long candidates,collisions;
+	/** null: start from equilibrium */
+	final InitialState initial;
+	/** if not null: every ensemble starts from the particles of this replica of an earlier run */
+	ParticleFile from;int fromReplica;
 	/** for tests: called before the collisions of a cell, and before the walls */
 	java.util.function.IntConsumer onCell;
 	Runnable onWalls;
@@ -49,12 +53,17 @@ abstract class Replica {
 	final int[] arrival,hits=new int[2];
 
 	Replica(CaseFile c,boolean vr) {
-		this.vr=vr;K=c.cells;N0=c.perCell;
+		this.vr=vr;K=c.cells;N0=c.perCell;initial=c.initial;
+		// the variance of f_global/f_initial is infinite there
+		if (vr&&initial!=null&&!(initial.coldest()>0.5)) throw new IllegalArgumentException("the initial state is too cold for weights: its temperature must be above half the reference temperature");
+		// no particle there could carry the weight that says that the gas is missing
+		if (vr&&initial!=null&&initial.thinnest()==0) throw new IllegalArgumentException("the initial state has a cell without gas: weights cannot describe that, only plain DSMC can");
 		dt=c.dt();eps=c.eps();candFactor=c.candidateFactor();wallSpeed=c.wall;thTop=c.tTop/c.tRef;thBot=c.tBot/c.tRef;
 		// The fastest particles there are, 5.5 times the most probable speed, must stay within the SHIFT cells beyond a wall
-		final double far=5.5*dt*Math.sqrt(Math.max(1,Math.max(thTop,thBot)));
+		final double far=dt*(5.5*Math.sqrt(Math.max(initial==null?1:Math.max(1,initial.hottest()),Math.max(thTop,thBot)))+(initial==null?0:initial.drift()));
 		if (far>SHIFT-1) throw new IllegalArgumentException(String.format(java.util.Locale.ROOT,"the time step is too long for these cells: the most probable speed covers %.1f cell heights in a step. Use a shorter step or fewer cells",dt));
-		cap=4*(int)(0.275*N0+3*Math.sqrt(N0)+8);
+		final double most=N0*(initial==null?1:Math.max(1,initial.densest()));
+		cap=4*(int)(0.275*most+3*Math.sqrt(most)+8);
 		// the loops in Passes* mask their indices with 24 bits
 		if ((K+3)*(double)cap+8>1<<24) throw new IllegalArgumentException("too many particles for one replica: "+K+" cells of "+N0+". The limit is about 14 million");
 		end=new int[K+3];end2=new int[K+3];
@@ -83,11 +92,65 @@ abstract class Replica {
 	/** forget everything and start a new replica */
 	void newReplica(Rng r) {
 		rng=r;Arrays.fill(mx,6.0);Arrays.fill(carry,0);candidates=collisions=0;
+		for (int b=0;b<K+3;b++) end[b]=start(b);
 		collider().reset();
 	}
 	abstract Collider collider();
-	/** equilibrium initial state (weights 1), and the flight of the first step */
-	abstract void begin();
+	/** the particles of the start, and the flight of the first step */
+	final void begin() {
+		if (from!=null) {
+			try {from.load(fromReplica,this);} catch (java.io.IOException e) {throw new java.io.UncheckedIOException(e);}
+			for (int k=0;k<K;k++) for (int p=start(k);p<end[k];p++) if (!(Math.abs(get(2,p))*dt<SHIFT-1)) throw new IllegalArgumentException("the particles to start from are too fast for this time step: one would fly "+Math.abs(get(2,p))*dt+" cell heights in a step");
+			return;                                       // they have already flown
+		}
+		for (int b=0;b<K+3;b++) end[b]=start(b);
+		noWeights();
+		final double s=Math.sqrt(0.5);
+		final double[] p={0,0,0,0,1};
+		double total=0;
+		for (int i=0;i<K*N0;i++) {
+			if (initial!=null) initial.draw(rng,p);
+			else {p[0]=rng.nextDouble()*K;p[1]=s*rng.nextGaussian();p[2]=s*rng.nextGaussian();p[3]=s*rng.nextGaussian();}
+			put(end[(int)p[0]]++,SHIFT+p[0],p[1],p[2],p[3],p[4]);
+			total+=p[4];
+		}
+		checkFull(end);
+		sumW=total;
+		order();
+		firstFlight();
+	}
+	/** all weights 1, also in empty slots */
+	abstract void noWeights();
+	/** particle in slot p: height, velocity, weight */
+	abstract void put(int p,double y,double cx,double cy,double cz,double w);
+	/** 0 height, 1-3 velocity, 4 weight of the particle in slot p */
+	abstract double get(int what,int p);
+	/** after new particles have been put into the slots: brings them into the order that the engine wants */
+	void order() {}
+	abstract void firstFlight();
+
+	/** The gas between two steps: all particles, and what each cell remembers. Independent of engine and precision (a float is kept exactly) */
+	final void particles(Io io) throws java.io.IOException {
+		gas(io);
+		if (io.reading()) order();
+	}
+	private void gas(Io io) throws java.io.IOException {
+		if (io.reading()) noWeights();
+		for (int k=0;k<K;k++) {
+			final int lo=start(k),n=io.i(end[k]-lo);
+			if (n<0||n>cap-4) throw new IllegalArgumentException("cell "+k+" would start with "+n+" particles, there is room for "+(cap-4));
+			end[k]=lo+n;
+			for (int p=lo;p<lo+n;p++) put(p,io.d(get(0,p)),io.d(get(1,p)),io.d(get(2,p)),io.d(get(3,p)),io.d(get(4,p)));
+		}
+		io.a(mx,0,K);io.a(carry,0,K);sumW=io.d(sumW);
+	}
+	/** All that the coming steps depend on: written between two steps and read into another Replica of the same case, that one goes on as this one would have */
+	final void state(Io io) throws java.io.IOException {
+		gas(io);
+		candidates=io.l(candidates);collisions=io.l(collisions);
+		rng.state(io);
+		collider().state(io);
+	}
 	/** One step: sample (adding to sums[off...], if not null), collide, and unless this is the last step fly on to the next sampling point */
 	abstract void step(double[] sums,int off,boolean last);
 

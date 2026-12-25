@@ -513,3 +513,39 @@ Three runs with fixed seeds (steady, transient, plain; 2, 5 and 2 ensembles) bef
 except for the two bytes of a time stamp, in which two runs of the old code differ as well. A restart file of the old code loads in the new one.
 `./validate.sh quick` and the long replays pass with the edited source. (The first try still used classes compiled from the old source:
 `run_java_check.py` kept what it had built once. It now builds again when `edu/` has changed.)
+
+## 33. Other starts, and runs that can be stopped (Dec 24)
+
+New: a run can start from profiles or two streams (`initial_state`, `homogeneous`), from the particles of another run (`--keep-particles`, `--start-from`), and
+it is saved every 120 minutes (`--save-every`, at least 1) and continues with `--resume`, to the last bit. How: README.md. All that the next
+step depends on is saved: particles, MX, carry-over, sum of the weights, sums so far, random generator with its unused numbers and directions, order of
+the particles in the ordered engine. 20 output files (both modes, both precisions, four reference cases) are the same before and after, byte by byte.
+
+**Stopped runs.** `check_restart.py`: killed at random moments and continued, all engines, modes and precisions, also with other numbers of threads: the same
+files. Damaged saves and saves of other runs are refused. The clock saved at 60 and 120 s. All four reference cases at full length,
+every half killed 6 times (`interrupted.py`): PASS.
+
+**Other starts, step by step.** `random_settings.py --starts --restarts`: the original is given the particles of a random start; the fast code is saved, thrown away and
+read after every step. Seeds 30000 and 40000, 400 settings, 68 million collisions: 342 the same, 58 with runaway weights, none different (after the correction below).
+
+**Other starts, averages.** `check_start.py`: the first snapshot is the profile asked for; its decay agrees with plain DSMC; two streams relax at 0.813 +- 0.006 per
+collision time, theory for hard spheres 0.816. The three steady reference cases started from the opposite of the flow the walls want: PASS (Kn 1: 2 of 80
+replicas lost, original 0 of 144, p = 0.13). The method's bias shows in the density of the decaying profile: beyond the errors 0.125%, 0.061%, 0.023% with 250, 1,000,
+4,000 particles per cell, about 0 in plain DSMC. The test uses 10,000.
+
+**One bug found, older than this work.** 3 of the 200 settings of seed 30000 failed: two streams, about 100 particles per cell, weights running away. Not the restarts (the same
+without them), nor rounding of the input (30 changes in the last bit move the rules by 1e-14; the fast code was 1e-8 off, by one factor for a whole
+cell). The scan and ordered engines got a cell's new sum of weights as old sum + change. If one particle holds nearly all the weight and loses it in a collision, that
+is a difference of two equal numbers: 1e-8 off when the sum falls by 1e7, worthless when it falls by 1e16. Now the weights are added up
+in that case. The three settings then agree to 1e-12 in all engines. New test "weights running away" and breakage 12, which is the old bug. Runs whose weights do not
+run away are not affected (the 20 files are the same).
+
+**Review by a second reader** (no race, deadlock or forgotten state found). Corrected: cells of density 0 refused in vr mode; kept particles go to disk one by one;
+a replica that fails no longer blocks the saves; the time-step check knows hot and drifting starts; the kill test must show that replicas were continued in the
+middle. Left as it is: a kill between writing the result and deleting the save leaves a save that is no longer needed.
+
+One of the runs above took 111 minutes instead of 18. Repeated with the same build and seeds: 18 minutes and the same file. It was the machine.
+
+Do the tests notice mistakes? 40 of 40.
+
+**Timings** before and after, alternately, one thread, quiet machine: the same within 0.1 ns (Kn 10 9.9, Kn 1 10.1, Kn 0.1 89, transient 33.4 ns).

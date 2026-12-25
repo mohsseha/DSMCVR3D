@@ -31,6 +31,20 @@ public class ReplayOld {
 		OldRules o=new OldRules(c,p.par.regularDSMC);
 		final int N=p.gas.x.length;
 		if (N!=c.cells*c.perCell) throw new AssertionError("number of particles");
+		if (c.initial!=null||c.homogeneous) {
+			final double[][] start=new double[N][5];
+			final Rng g=new Rng(N+steps);
+			double sum=0;
+			for (double[] q:start) {
+				if (c.initial!=null) c.initial.draw(g,q);
+				else {q[0]=g.nextDouble()*c.cells;for (int j=1;j<4;j++) q[j]=Math.sqrt(0.5)*g.nextGaussian();q[4]=1;}
+				q[0]*=o.dy;for (int j=1;j<4;j++) q[j]*=o.mpvRef;
+				if (o.regular) q[4]=1;
+				sum+=q[4];
+			}
+			p.start(start,c.homogeneous);
+			if (!o.regular) o.SigmaWLastStep=sum;
+		}
 		for (int i=0;i<N;i++) o.pk.add(new double[]{p.gas.y[i],p.gas.Cx[i],p.gas.Cy[i],p.gas.Cz[i],p.gas.w[i]});
 		int[] at={0};
 		OldRules.Draws d=new OldRules.Draws() {
@@ -48,9 +62,9 @@ public class ReplayOld {
 			inStep=t;p.step();inStep=0;
 			at[0]=0;
 			List<double[]> top=new ArrayList<>(),bottom=new ArrayList<>();
-			for (double[] q:o.pk) if (q[2]>0) {if (o.dt>(o.Ly-q[0])/q[2]) top.add(q);} else if (o.dt>-q[0]/q[2]) bottom.add(q);
+			if (!c.homogeneous) for (double[] q:o.pk) if (q[2]>0) {if (o.dt>(o.Ly-q[0])/q[2]) top.add(q);} else if (o.dt>-q[0]/q[2]) bottom.add(q);
 			hits+=top.size()+bottom.size();
-			o.move(d,bottom,top);
+			if (!c.homogeneous) o.move(d,bottom,top);
 			List<List<double[]>> cells=o.sort();
 			for (int k=0;k<o.cells;k++) {
 				o.collideCell(k,cells.get(k),d);

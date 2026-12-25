@@ -15,7 +15,7 @@ final class ScanColliderF extends Collider {
 		begin(k,n);
 		float imx=(float)(1/mx);
 		int events=0;
-		change[0]=0;
+		change[0]=0;largest=0;
 		for (int c=0;c<cand;) {
 			drawDirections(events);
 			final int c0=c,at=s.rng.candidates(c,Math.min(CHUNK,cand-c));
@@ -37,7 +37,7 @@ final class ScanColliderF extends Collider {
 					om[a]=both;om[b]=both;
 					final double g=both/s.scale;
 					final float na=(float)(g*s.inverseRatio(cx[pa],cy[pa],cz[pa])),nb=(float)(g*s.inverseRatio(cx[pb],cy[pb],cz[pb]));
-					change[0]+=(double)na-w[pa]+nb-w[pb];
+					change[0]+=(double)na-w[pa]+nb-w[pb];largest=Math.max(largest,na+nb);
 					w[pa]=na;w[pb]=nb;
 				} else {
 					// (1-w p)/(1-p) = 1 + (1-w) p/(1-p), in this form without loss of digits

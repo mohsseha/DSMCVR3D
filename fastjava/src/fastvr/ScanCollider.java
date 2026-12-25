@@ -20,7 +20,7 @@ final class ScanCollider extends Collider {
 		cx[lo+n]=cx[lo+n+1]=cx[lo+n+2]=1e30;            // for scanMean
 		double imx=1/mx;
 		int events=0;
-		change[0]=0;
+		change[0]=0;largest=0;
 		for (int c=0;c<cand;) {
 			final int c0=c,at=s.rng.candidates(c,Math.min(CHUNK,cand-c));
 			int c1=Math.min(c+CHUNK,cand);
@@ -41,7 +41,7 @@ final class ScanCollider extends Collider {
 					cx[pb]=gx-x;cy[pb]=gy-y;cz[pb]=gz-z;
 					om[a]=both;om[b]=both;
 					final double g=both/s.scale,na=g*s.inverseRatio(cx[pa],cy[pa],cz[pa]),nb=g*s.inverseRatio(cx[pb],cy[pb],cz[pb]);
-					change[0]+=na-w[pa]+nb-w[pb];
+					change[0]+=na-w[pa]+nb-w[pb];largest=Math.max(largest,na+nb);
 					w[pa]=na;w[pb]=nb;
 				} else {
 					final double f=1/(1-p),fa=(1-wb*p)*f,fb=(1-wa*p)*f;

@@ -19,7 +19,8 @@ Full comparison, conditions and open points: RESULTS.md.
 
     ./build.sh                 compile into build/ (needs only a JDK; written with OpenJDK 23)
     ./test.sh                  deterministic tests against the rules of the old code, about 20 s
-    ./run-case [--mode vr|dsmc] [--precision double|single] <case.json> <out.csv> --seed S --replicas R --samples N [--workers W] [--each FILE] [--skip-diverged]
+    ./run-case [--mode vr|dsmc] [--precision double|single] <case.json> <out.csv> --seed S --replicas R --samples N [--workers W] [--each FILE] [--moments FILE] [--skip-diverged]
+               [--save-every MINUTES] [--resume] [--keep-particles FILE] [--start-from FILE]
 
 - `--mode dsmc` is plain DSMC without weights. `--precision single` is an approximation, off by default, 0 to 40% faster. It passes the
   full level in all four cases (LOG.md 27, 28).
@@ -27,6 +28,7 @@ Full comparison, conditions and open points: RESULTS.md.
   `steady_sampling_starts_at_step`. Transient: N ensembles per replica. Error bars come from the scatter of the replicas.
 - Replica i uses the random stream of seed S+i; the result does not depend on W (tested).
 - `--each FILE` also writes the result of every single replica.
+- `--moments FILE` writes two more quantities: the temperature of the motion across the channel alone, and the xy element of the pressure tensor.
 - `--skip-diverged`: a replica whose weights diverge is left out and counted, instead of ending the run. Then look at the count: if more than
   a few are lost, the averages are over a selection.
 - Refused at the start: time steps in which the most probable speed covers more than 2.7 cell heights, fewer than 20 particles per
@@ -35,16 +37,47 @@ Full comparison, conditions and open points: RESULTS.md.
   if the weights diverge (seen with 1 and 2 neighbours per ball, in strong flows, and in 7 of 1,200 replicas of the Kn 1 reference case; the old
   code dies in the same way, with "w is NaN"), or above some 45,000 particles per cell. The message names the seed of the lost replica.
 
+### Stop and continue
+
+The run is saved every 120 minutes, or as often as `--save-every MINUTES` says (whole minutes, at least 1), to `<out.csv>.saved`. A save replaces the one before only when it is
+complete on the disk, so there is always a good one, also if the program is killed while saving. To continue, give the same command with `--resume`; the
+result is the same to the last bit. The number of threads and `--save-every` may differ, everything else must be the same, and is checked
+(only `--skip-diverged` can be added, to go on after weights have run away). A damaged file is refused.
+Without `--resume` a run does not start over a stopped one. At the end the file is deleted. Its size is about 40 bytes per particle under way (one replica per thread).
+
+### Start away from equilibrium
+
+In "parameters" of the case file; every entry is optional, and either one number or a list with one for every cell, from the bottom up:
+
+    "initial_state": {"density_over_mean": [1.2, 1.1, 0.9, 0.8], "temperature_K": [310, 300, 300, 290],
+                      "velocity_x_over_most_probable_speed": 0.05, "velocity_y_over_most_probable_speed": 0}
+
+Two streams against each other along x, in a uniform gas without walls and flight (the relaxation problem of the 2008 paper, whose setup is commented out in version 20):
+
+    "homogeneous": true, "initial_state": {"stream_speed_over_most_probable_speed": 0.2}
+
+Density, velocity and temperature stay constant there; `--moments` shows the relaxation: T_x - T_y = 3 (temperature - temperature_y).
+The gas is Maxwellian around the values given, and a particle has the weight f_equilibrium/f_start. Below half the reference temperature the variance of these weights is infinite; that is
+refused except in plain mode, and so is a cell with density 0, where no particle could carry a weight. As always, snapshot 0 is taken after the first flight.
+
+`--keep-particles FILE` writes the particles of all replicas at the end of the run. `--start-from FILE` starts another run from them, replica i from the i-th that was kept: the same gas and channel (Knudsen
+number, cells, particles per cell, reference state), but other walls, time step, neighbours or precision if wanted. In a transient case every ensemble of a replica starts from the same
+particles; use many replicas and few samples there.
+
 Validation: `./validate.sh` in the repository root runs everything. The pieces (from the root; long runs on a frozen copy, so that
 later builds do not disturb them):
 
     fastjava/freeze.sh NAME
     python3 tools/validation/run_suite.py full --code "runs/fastjava/versions/NAME/run-case"
     python3 fastjava/tools/random_settings.py --count 20                original, its rules and the fast code at random settings, every step
+                                              --starts --restarts       the same from random starts away from equilibrium, the fast code saved and read again after every step
+    python3 fastjava/tools/check_restart.py                             the program killed at random moments and continued: the same files
+    python3 fastjava/tools/check_start.py                               starts away from equilibrium against plain DSMC and theory
+    ... run_suite.py quick --code "python3 fastjava/tools/interrupted.py"      any suite with every run killed and continued
     python3 tools/validation/new_flows.py test                          averages, for flows outside the four reference cases
     python3 fastjava/tools/check_plain.py <case> <result.csv>           plain mode, against the archived DSMC runs
     python3 fastjava/tools/check_variants.py <run-case> <tag> ...       other settings, against the old runs in runs/variants
-    python3 fastjava/tools/break_rules.py                               breaks 28 rules one at a time; the exact tests must notice every one
+    python3 fastjava/tools/break_rules.py                               breaks 40 rules one at a time; the exact tests must notice every one
     fastjava/tools/replay_old_code.py                                   the real old code against the test transcription, draw by draw
     fastjava/test.sh long <case.json> <steps> [scan|ordered|grid]       the fast code against the transcription over a long run
 

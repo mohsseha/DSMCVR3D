@@ -21,7 +21,8 @@ BREAK = [
     ("local temperature without the mean velocity along the wall", "Replica", "u2=ux*ux+uy*uy+uz*uz;", "u2=uy*uy+uz*uz;"),
     ("local density not used", "Replica", "Math.log(nh/(t*Math.sqrt(t)))", "Math.log(1/(t*Math.sqrt(t)))"),
     ("sum of the weights not restored after collisions", "Sim", "return sum/now;", "return 1;"),
-    ("sum of the weights not restored after collisions, scan and ordered", "Sim", "return a*sum/(sum+a*collider.weightChange);", "return a;"),
+    ("sum of the weights not restored after collisions, scan and ordered", "Sim", "return a*sum/now;", "return a;"),
+    ("sum of the weights from its change even if hardly anything is left of it", "Sim", "if (!(now>1e-3*sum&&a*collider.largest<1e3*sum)) {", "if (false) {"),
     ("weights not rescaled at the walls", "Sim", "final double f=in/out;", "final double f=1;"),
     ("particles that cross the whole channel lose the rest of their flight", "Sim",
      "wall(K+1,SHIFT+K,-1,wallSpeed,thTop,to);\n\t\t}", "wall(K+1,SHIFT+K,-1,wallSpeed,thTop,to);\n\t\t\tend2[K]=start(K);\n\t\t}"),
@@ -41,6 +42,17 @@ BREAK = [
     ("random directions left over from the replica before", "Collider", "void reset() {dir=DIRS;}", "void reset() {}"),
     ("bound MX kept from the replica before", "Replica", "Arrays.fill(mx,6.0);", "if (mx[0]==0) Arrays.fill(mx,6.0);"),
     ("wall with 1% too little speed, plain mode", "PlainSim", "wall(K+1,SHIFT+K,-1,wallSpeed,thTop);", "wall(K+1,SHIFT+K,-1,0.99*wallSpeed,thTop);"),
+    ("saved run without the bound MX", "Replica", "io.a(mx,0,K);", ""),
+    ("saved run without the fractions of candidates", "Replica", "io.a(carry,0,K);", ""),
+    ("saved run without the sum of the weights", "Replica", "sumW=io.d(sumW);", "io.d(sumW);sumW=K*(double)N0;"),
+    ("saved run without the random numbers not used yet", "Rng", "io.a(buf,pos,N);", ""),
+    ("saved run without the directions not used yet", "Collider", "io.a(ex,dir,DIRS);io.a(ey,dir,DIRS);", "io.a(ex,dir,DIRS);"),
+    ("saved run without the order of the particles, ordered", "OrderedCollider", "io.a(seg,0,seg.length);", ""),
+    ("saved run without the samples so far", "RunCase", "io.a(sums,0,sums.length);", ""),
+    ("saved replica read but thrown away", "Saver", "state.state(new Io(new BufferedInputStream(part(w),1<<16)));", "if (w!=null) return false;"),
+    ("start: weights without the density of the cell", "InitialState", "f=T*Math.sqrt(T)/n[k];", "f=T*Math.sqrt(T);"),
+    ("start: weights of two streams from one of them", "InitialState", "Math.exp(-rest-up*up/T)+Math.exp(-rest-down*down/T)", "2*Math.exp(-rest-up*up/T)"),
+    ("start: temperature of a cell 0.5% too high", "InitialState", "s=Math.sqrt(0.5*t[k])", "s=Math.sqrt(0.5025*t[k])"),
 ]
 
 
