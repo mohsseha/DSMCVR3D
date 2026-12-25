@@ -57,7 +57,7 @@ over long ones too.
 | Eight more flows | Kn 0.1 to 20, fast and very slow walls, heating, start-up in time; 160 to 200 runs of the original against twice as many | No difference in any. Velocity within 0.1%, temperature within 0.25%, heat flux within 0.8% |
 | How often weights run away | A flow chosen to be unstable, 480 runs of the original and 960 new ones | 2.7% and 1.8% of the runs, within chance; the averages of the others agree |
 | Stopped and continued runs | Killed at random moments and continued, all modes; and saved and read again after every single step against the original's rules | The same files, byte by byte |
-| Other starts | 400 random starts away from equilibrium, the original given the same particles; plain DSMC; the theory of relaxation for hard spheres | The same step by step; agreement within the error bars |
+| Other starts | 800 random starts away from equilibrium, 131 million collisions, the original given the same particles; plain DSMC; the theory of relaxation for hard spheres | The same step by step. In 106 starts the weights ran away; the same up to that step. Averages agree within the error bars |
 | Do the checks notice errors? | 40 rules broken on purpose, one at a time; and a collision rate 2% too high in the averages | All 40 noticed step by step; the averages noticed the 2% in both flows tried |
 
 An earlier, short comparison at Kn 1 with 1,600 particles per cell had the mean temperature change 0.45 ± 0.15% below the original's. Repeated with 288 runs

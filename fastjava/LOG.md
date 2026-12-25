@@ -554,3 +554,8 @@ Do the tests notice mistakes? 40 of 40.
 **First full validation from a fresh clone** (Dec 24, 21:58 to Dec 25, 00:35, SEED=5, commit e552039): 10 of 11 steps ok, the four reference cases PASS, 9 flows none different, 40 of 40.
 One of 200 random starts failed (50055): the carry-over was 1.7e-8 of a candidate off, limit 1e-8. It is what remains of the number of candidates, 120,000 in that cell, whose
 bound MX agreed to 3e-14: rounding, and the rules differ from themselves in the same way. The test now takes the difference relative to the number of candidates.
+
+**Repeated with the corrected code** (Dec 25, 01:37 to 05:18, commit 60d4dc4, another fresh clone). First 600 random starts, saved and read after every step (seeds
+30000, 40000, 50000), then `SEED=6 ./validate.sh extensive`, 2 h 37 min: all 11 steps ok. Random starts together with seed 60000: 800 settings, 131 million
+collisions, 694 the same, 106 with runaway weights (the same up to that step), none different. Random settings from equilibrium: 188 the same, 12 runaway, none different. Four reference cases PASS, 9 flows none
+different, 40 of 40 breakages noticed.
